@@ -1,4 +1,4 @@
-/* game-kit 29eee351: js/sprite-stack-mesh.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 10f26c2c: js/sprite-stack-mesh.js — edit in game-kit and run tools/kit-sync.js */
 // Sprite stacks as three.js meshes (docs/sprite-motions.md): the horizontal slices are read as a voxel volume and turned
 // into one mesh per frame (faces only where a voxel meets air, coplanar faces of one colour merged into rectangles, colour
 // per vertex). The model reads the same from every angle, also at eye level where stacked slice planes would vanish.
@@ -72,13 +72,40 @@ export async function decodePng(buf) {
   return { data, width: w, height: h };
 }
 
+// 1.46.1 (水無瀬病院 2026-12-06 「最初にかなり重たくなって操作不能」): the decode above runs in a worker (the same two functions, as text), so a
+// big atlas (are.png 2 MB: 3 s of one long task) no longer freezes the title or play. No worker (or it fails): decodePng on the page.
+let pngWorker = null, pngSeq = 0;
+const pngWait = new Map();
+function pngWorkerOrNull() {
+  if (pngWorker !== null) return pngWorker || null;
+  try {
+    if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) throw new Error('no worker');
+    const src = `${inflate.toString()}
+${decodePng.toString()}
+onmessage = async (e) => { let r = null; try { r = await decodePng(e.data.buf); } catch (x) { r = null; } postMessage({ id: e.data.id, r }, r ? [r.data.buffer] : []); };`;
+    pngWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    pngWorker.onmessage = (e) => { const f = pngWait.get(e.data.id); pngWait.delete(e.data.id); if (f) f(e.data.r); };
+    pngWorker.onerror = () => { for (const f of pngWait.values()) f(undefined); pngWait.clear(); pngWorker = false; };
+  } catch (e) { pngWorker = false; }
+  return pngWorker || null;
+}
+/** decodePng off the page's thread (a worker); the same result. No worker: decodePng here. undefined: the worker died mid-way. */
+export async function decodePngOff(buf) {
+  const w = pngWorkerOrNull();
+  if (!w) return decodePng(buf);
+  const ab = buf instanceof ArrayBuffer ? buf : buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const id = ++pngSeq;
+  const r = await new Promise((res) => { pngWait.set(id, res); w.postMessage({ id, buf: ab }, [ab]); });
+  return r;   // undefined: the worker died (the caller decodes on the page)
+}
+
 /** RGBA pixels of an image URL: { data, width, height } (data rows of `width` pixels). A PNG is decoded in script; otherwise a canvas
  *  read in tiles of at most CANVAS_TILE x CANVAS_TILE (never one canvas over CANVAS_MAX_AREA: see above). px.via says which. */
 export async function loadPixels(url) {
   if (typeof DecompressionStream === 'function') {
     try {
       const r = await fetch(url);
-      if (r.ok) { const px = await decodePng(await r.arrayBuffer()); if (px) { px.via = 'png'; return px; } }
+      if (r.ok) { const buf = await r.arrayBuffer(); const copy = buf.slice(0); let px = await decodePngOff(buf); if (px === undefined) px = await decodePng(copy); if (px) { px.via = 'png'; return px; } }
     } catch (e) { console.warn('[sprite-stack] PNG decode failed, using a canvas:', url, e && e.message); }
   }
   const img = new Image();
@@ -294,6 +321,31 @@ export function buildFrameGeometry(THREE, set, frame, o = {}) {
   return g;
 }
 
+/** 1.46.1 (水無瀬病院 2026-12-06 「最初にかなり重たくなって操作不能」): createFigure with its frames meshed one at a time, the page's
+ *  thread given back between them (every o.sliceMs, default 12 ms) - a figure of 100+ frames was one 4 s long task behind the title
+ *  and 2-4 s ones in play (あれ's HD set). Same options and result as createFigure. */
+export async function createFigureAsync(THREE, set, o = {}) {
+  const m = set.meta;
+  const motions = o.motions || Object.keys(m.motions);
+  const frames = [...new Set(motions.flatMap((k) => (m.motions[k] ? m.motions[k].frames : [])).filter((f) => m.frames.includes(f)))];
+  if (!frames.length) frames.push(m.frames[0]);
+  const slice = o.sliceMs ?? 12, yieldNow = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
+  let t = performance.now();
+  const step = async () => { if (performance.now() - t > slice) { await yieldNow(); t = performance.now(); } };
+  const scaleOf = (S, frs) => { const ref = frs.find((f) => /^idle\.|^stand/.test(f)) || frs[0]; const g = quadsToGeometry(THREE, frameQuads(S, ref), { mpp: S.meta.mpp, pivot: S.meta.pivot }); const k = o.height / Math.max(1e-6, g.boundingBox.max.y); g.dispose(); return k; };
+  const scale = o.height ? scaleOf(set, frames) : o.scale || 1;
+  const geos = new Map();
+  for (const f of frames) { await step(); geos.set(f, buildFrameGeometry(THREE, set, f, { scale })); }
+  let far = null;
+  if (o.lod && o.lod.set) {
+    const L = o.lod.set, ls = o.height ? scaleOf(L, L.meta.frames) : scale;
+    far = new Map();
+    for (const f of frames.filter((x) => L.meta.frames.includes(x))) { await step(); far.set(f, buildFrameGeometry(THREE, L, f, { scale: ls })); }
+  }
+  await step();
+  return createFigure(THREE, set, { ...o, prebuilt: { geos, far } });
+}
+
 /** a character: one mesh whose geometry follows the motion player.
  *  o: { height (m: scales the set so its standing frame is this tall), scale, material, motions (only these get geometry),
  *       state, fallback,
@@ -313,7 +365,7 @@ export function createFigure(THREE, set, o = {}) {
     g.dispose();
   }
   const mat = o.material || new THREE.MeshLambertMaterial({ vertexColors: true });
-  const geos = new Map(frames.map((f) => [f, buildFrameGeometry(THREE, set, f, { scale })]));
+  const geos = o.prebuilt ? o.prebuilt.geos : new Map(frames.map((f) => [f, buildFrameGeometry(THREE, set, f, { scale })]));   // 1.46.1: createFigureAsync built them a frame at a time
   // the far (normal-resolution) frames: scaled to the same height
   let far = null;
   if (o.lod && o.lod.set) {
@@ -322,7 +374,7 @@ export function createFigure(THREE, set, o = {}) {
     const g = quadsToGeometry(THREE, frameQuads(L, ref), { mpp: lm.mpp, pivot: lm.pivot });
     const ls = o.height ? o.height / Math.max(1e-6, g.boundingBox.max.y) : scale;
     g.dispose();
-    far = new Map(frames.filter((f) => lm.frames.includes(f)).map((f) => [f, buildFrameGeometry(THREE, L, f, { scale: ls })]));
+    far = o.prebuilt && o.prebuilt.far ? o.prebuilt.far : new Map(frames.filter((f) => lm.frames.includes(f)).map((f) => [f, buildFrameGeometry(THREE, L, f, { scale: ls })]));
   }
   const root = new THREE.Group(); root.name = `figure:${m.id}`;
   root.userData.res = m.res || (m.mpp && m.mpp < 0.02 ? 2 : 1);

@@ -86,6 +86,13 @@ export default async (api) => {
     // 1.5.0 (#18): she comes up ahead (dir -1, s > me): turn the valve between, ahead of you
     const ahead = g.mode === 'chase' && g.dir === -1 && g.s > g.me;
     if (!ahead && (g.mode !== 'chase' || g.me - g.s > 12)) return false;
+    // 1.8.1: she came up ahead: go up to the valve between (stop 2.4 m short) and turn it - at a run the 3.2 m window below slipped by
+    if (ahead && !(await G(`[...mn.posts.values()].some((P) => P.on && mn.project(P.def.x, P.def.z).s > ${g.me} && mn.project(P.def.x, P.def.z).s < ${g.s})`))) {
+      const c0 = await H.pos(), w = VALVES.find(([x, z]) => mnS(x, z) > g.me + 0.3 && mnS(x, z) < g.s);
+      const dv = w && Math.hypot(w[0] - c0.x, w[1] - c0.z);
+      if (w && dv > 3.0) { const k = 1 - 2.4 / dv; await H.walkTo(c0.x + (w[0] - c0.x) * k, c0.z + (w[1] - c0.z) * k, { run: true, near: 0.4, abort: async () => (await G('mn.deaths || 0')) > g.deaths }); log('  up to the valve ahead', w.join(','), JSON.stringify(await ghost())); }
+    }
+    if ((await G('mn.deaths || 0')) > g.deaths) return false;   // caught on the way: the walk loop goes on from the checkpoint
     const c = await H.pos(); const v = VALVES.find(([x, z]) => Math.hypot(x - c.x, z - c.z) < 3.2 && (ahead ? mnS(x, z) > g.me + 0.3 && mnS(x, z) < g.s : mnS(x, z) < g.me - 0.6));
     // she is ahead and the valve between is already drained: wait behind it until she sinks (as a player would)
     if (ahead && (await G(`[...mn.posts.values()].some((P) => P.on && mn.project(P.def.x, P.def.z).s > ${g.me} && mn.project(P.def.x, P.def.z).s < ${g.s})`))) {
@@ -95,6 +102,8 @@ export default async (api) => {
     if (!v || (await G(`[...mn.posts.values()].some((P) => P.on && Math.hypot(P.def.x - ${v[0]}, P.def.z - ${v[1]}) < 0.5)`))) return false;
     await H.face(v[0], v[1], 1.15); await sleep(120); await p.key('KeyE'); await sleep(350); valvesUsed++;
     log('  valve', v.join(','), JSON.stringify(await ghost()));
+    // 1.8.1: she is ahead and you turned the valve between: stay behind it until she sinks (walking on took the run past the valve into her)
+    if (ahead) { for (let i = 0; i < 40 && (await ghost()).dir === -1; i++) await sleep(250); log('  waited behind the valve', JSON.stringify(await ghost())); }
     return false;
   };
   const sCache = new Map(); const mnS = (x, z) => sCache.get(x + ',' + z);
@@ -146,7 +155,7 @@ export default async (api) => {
       await H.route([[9.4, 4.9], [10.0, 7.5], [9.0, 7.5], [9.0, 10.4]]);
     }
     await H.walkTo(9.0, 10.5); await pre(['yes']); await use(9.0, 11.6, 0.15, 'T_RETURN'); await sleep(800); await H.idle(); await must('T_RETURN'); await shot('returned');
-    await H.route([[9.0, 10.4], [9.0, 7.5], [10.0, 7.5]]); await H.door(10, 6, 10.4, 4.0);
+    await H.walkTo(9.0, 10.4); await H.door(9, 9, 9.0, 7.5); await H.walkTo(10.0, 7.5); await H.door(10, 6, 10.4, 4.0);   // 1.8.1: the office door shuts after T_THINK (E2 walked into it)
     await H.walkTo(12.6, 3.0); await use(13.9, 3.0, 1.1, 'T_END'); await sleep(800); await H.idle(3000); await H.idle();
   }
   await sleep(1500); await shot('ending');

@@ -23,6 +23,7 @@
     "check:figures": "node tools/figure-phone.mjs . --public --path dot-fps/ --query \"qa=1&scene=genkan\"",
     "check:talk": "node tools/talk-move.mjs . --public --path dot-fps/ --query \"qa=1&scene=genkan\"",
     "check:traps": "node tools/check-traps-floors.mjs .",
+    "check:start": "node tools/check-start.mjs . --root public && node tools/check-start.mjs . --root public --path dot-fps/",
     "data": "node tools/gen-data.mjs",
     "images": "node tools/gen-images.mjs"
   }

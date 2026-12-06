@@ -1,4 +1,4 @@
-/* game-kit 42b3c838: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 10f26c2c: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
 // The standard bootstrap of a 3D first-person game (docs/standard-3d.md). Wires the standard modules from DATA (game.json + data/*.json):
 //   runtime base  render-presets (renderer, lights, fog, post, quality tiers; the preset may be a name or { base, ...overrides }),
 //                 frame-guard (?perf overlay, dynamic resolution, job queue), controller (walk / look / touch),
@@ -78,7 +78,7 @@ import { installTimedShot } from './timed-shot.js';
 import { VoiceQueue } from './voice-queue.js';
 import { installNpcAudit } from './npc-audit.js';
 
-export const CORE_VERSION = '1.39.18';
+export const CORE_VERSION = '1.46.1';
 // the mini game library's types (js/mg-library.js LIBRARY; test/story-hooks.test.mjs keeps the two equal): game.json "minigames" naming one of these loads the library
 export const MG_LIB_TYPES = ['pour', 'turn-dials', 'match-mark', 'timing', 'code-drums', 'tune-radio', 'trace-path', 'slide-tiles', 'search-dark', 'rotate-pipes', 'sort-items', 'memory-pairs', 'lock-pick', 'photo-focus', 'rhythm-taps', 'connect-dots', 'balance-scale', 'echo-bells', 'switch-panel', 'rotate-pieces', 'count-shadows', 'spot-difference', 'maze-path', 'cipher-wheel', 'steady-hand', 'pump-gauge', 'order-steps', 'compass-bearing', 'mirror-beam', 'kana-word', 'jug-measure', 'hold-breath', 'layer-board', 'darkroom-develop', 'tape-splice', 'switchboard', 'steam-letter', 'puzzle-box', 'rubbing', 'knot-untangle', 'torn-paper', 'safe-listen', 'footprint-track'];
 const $ = (id) => document.getElementById(id);
@@ -245,6 +245,7 @@ export function createGame(cfg) {
   renderer.setSize(innerWidth, innerHeight, false);
   if (manifest.style === 'pixel' && cfg.mods && cfg.mods.pixel) ctx.pixelStyle = cfg.mods.pixel.createPixelStyle({ THREE, renderer, scene, canvas, options: manifest.pixel || {} });
   const fg = ctx.frameGuard = new FrameGuard({ renderer, overlay: FrameGuard.query(), dynres: pixelLowres ? undefined : { targetMs: 1000 / 40, min: ctx.isTouch ? 0.6 : 0.8, max: Math.min(devicePixelRatio || 1, look.tier === 'high' ? 2 : 1.5) } });   // ?perf shows hitches
+  fg.holdDyn = true;   // 1.46.1: the resolution stays put until the boot is done (frame-guard holdDyn)
   ctx.jobs = new JobQueue({ budgetMs: 3, guard: fg });
 
   // progression: the tasks ARE the goals
@@ -407,18 +408,20 @@ export function createGame(cfg) {
   if (typeof window !== 'undefined') window.__gfVoices = voices;
   if (cfg.mods && cfg.mods.voice) { let vfx = null; const raw = (src, preset, opt = {}) => { unlockAudio(); if (!vfx && audio.ctx) vfx = cfg.mods.voice.createVoiceFx(audio.ctx, { out: audio.master }); return vfx ? vfx.play(src, preset, opt) : null; };
     ctx.playVoice = (src, preset, opt = {}) => voices.request(() => raw(src, preset, opt), { prio: opt.prio, wait: opt.wait, cut: opt.cut, id: String(src).slice(-40) }); }
-  // a spoken line (talk window, timed lines): ctx.voiceLine(src, preset | null, { volume, prio }) -> { stop() }. A preset goes through playVoice (S15);
+  // a spoken line (talk window, timed lines): ctx.voiceLine(src, preset | null, { volume, prio }) -> { stop(), started: Promise<sec | null> }. A preset goes through playVoice (S15);
   // null = a voice in the same room, played clean on the master bus. Fails silently (the subtitle carries the words).
   const rawLine = (src, opt) => {
     const ac = audio.ctx; if (!ac) return null;
-    let node = null, stopped = false, fin; const done = new Promise((r) => (fin = r));
+    // 1.43.0 (未然調書 2026-11-29 #2 「台詞の文字表示を音声に合わせる」): started resolves with the line's length in seconds the moment the sound
+    // really starts (after the fetch and the decode), or null when it never does, so a talk window can show its text along the voice
+    let node = null, stopped = false, fin, sres; const done = new Promise((r) => (fin = r)); const started = new Promise((r) => (sres = r));
     fetch(src).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((buf) => {
-      if (stopped) return;
+      if (stopped) return sres(null);
       node = ac.createBufferSource(); node.buffer = buf;
       const gain = ac.createGain(); gain.gain.value = opt.volume ?? 1;
-      node.connect(gain).connect(audio.master || ac.destination); node.onended = () => fin(); node.start();
-    }).catch(() => fin());
-    return { done, stop() { stopped = true; try { node && node.stop(); } catch (e) {} fin(); } };
+      node.connect(gain).connect(audio.master || ac.destination); node.onended = () => fin(); node.start(); sres(buf.duration);
+    }).catch(() => { sres(null); fin(); });
+    return { done, started, stop() { stopped = true; sres(null); try { node && node.stop(); } catch (e) {} fin(); } };
   };
   ctx.voiceLine = (src, preset = null, opt = {}) => {
     unlockAudio();
@@ -565,9 +568,14 @@ export function createGame(cfg) {
     checkEndings();
   };
   const runningTasks = new Set(); ctx.runningTasks = runningTasks;
+  ctx.taskGates = [];
   ctx.startTask = async (id) => {
     const task = taskById.get(id), ok = ctx.canStart(task);
     if (ok !== true) return ui.say(esc(ok), 5, { urgent: true });
+    // 1.40.3 (夜勤明けの街 2026-11-28 #4 「外に出たり大きな事柄の前にはセーブしたほうが良い旨を表示」): ctx.taskGates - async (task) => true to go on,
+    // false to stop before anything starts (the game asks the player something first: "write the log before you go out?")
+    if (runningTasks.has(id)) return;
+    for (const gate of ctx.taskGates) { let go = true; try { go = await gate(task); } catch (e) { console.error(e); } if (!go) { bus.emit('task:abort', { id }); return; } }
     const reg = ext.reg.task.get(id) || {};
     // 1.39.2 (札の家 2.5.2, D-10: 「[E] で表の戸を開ける」 stayed on the step card until the words after the door were over): once a task's
     // run has begun, its step card closes (the last step was the [E] just pressed); it comes back only if the run gives up.
@@ -1009,11 +1017,15 @@ export function createGame(cfg) {
   const gate = controls.gate || {};
   const GATE = { run: ['走れるようになりました', 'Shift', '［走る］'], crouch: ['しゃがめるようになりました', 'C', '［しゃがむ］'], light: ['懐中電灯が使えるようになりました', 'F', '［灯り］'], hide: ['隠れられるようになりました', '隠れ場所で E', '隠れ場所をタップ'] };
   ctx.controlOpen = (k) => !gate[k] || ctx.levelIndex(gate[k]) <= prog.index;
-  const notYet = () => ui.say(esc(controls.gateText || 'いまは、まだ使えません。先に、いまの目的を進めましょう。'), 3, { urgent: true });
+  // 1.41.2 (出口はこちらです 1.5.0 「[E] 隠れる と出るのに、押すと『まだ使えません』」): the reason is said per control (game.json
+  // controls.gateText: a string for all, or { hide, run, light, crouch }); the hide prompt says it too, without [E] (monster-std.js)
+  const GATE_WHY = { hide: 'まだ、隠れる時ではない。何かに追われたら、ここに隠れられる。' };   // wording-ok: the protagonist's own thought (ui.say band)
+  const gateWhy = ctx.controlWhy = (k) => (controls.gateText && typeof controls.gateText === 'object' ? controls.gateText[k] : typeof controls.gateText === 'string' ? controls.gateText : null) || GATE_WHY[k] || 'いまは、まだ使えません。先に、いまの目的を進めましょう。';
+  const notYet = (k) => ui.say(esc(gateWhy(k)), 3, { urgent: true });
   ctx.controlNotYet = notYet;
   if (gate.run) { const run0 = fp.running.bind(fp); fp.running = () => run0() && ctx.controlOpen('run'); }
-  if (gate.crouch) { const c0 = ctx.setCrouch; ctx.setCrouch = (on) => (on && !ctx.controlOpen('crouch') ? notYet() : c0(on)); }
-  if (gate.light) { const l0 = ctx.setLight; ctx.setLight = (on) => (on && !ctx.controlOpen('light') ? notYet() : l0(on)); }
+  if (gate.crouch) { const c0 = ctx.setCrouch; ctx.setCrouch = (on) => (on && !ctx.controlOpen('crouch') ? notYet('crouch') : c0(on)); }
+  if (gate.light) { const l0 = ctx.setLight; ctx.setLight = (on) => (on && !ctx.controlOpen('light') ? notYet('light') : l0(on)); }
   // 1.17.0: the opened control is shown as a big key card (js/control-help.js), not a toast that passes unread (水無瀬病院 #17 / #22)
   void GATE; installControlHelp(ctx);
 
@@ -1050,6 +1062,24 @@ export function createGame(cfg) {
   // guiding the player (standard 1.13, js/guidance.js): ctx.lookTo, task "reach" / when(), game.json "pointer" and "hud"
   const guidance = installGuidance(ctx, { manifest, tasks, plan: wdef ? null : plan, stationPos, taskReg: (id) => ext.reg.task.get(id), reachOk: (t) => ctx.levelIndex(t.stage) <= prog.index && (t.needs || []).every((n) => state.tasks.includes(n)) });
   systems.push({ id: 'guidance', def: { update: (dt, c, active) => guidance.update(dt, active) }, inst: null });
+  // 1.44.0 (出口はこちらです 2026-11-29 (1.6.0) #6 「追跡開始の瞬間に完了通知 3 つ・懐中電灯の解放カード・STEP カードが重なって怖さが薄れる」): while a monster
+  // chases (ctx.fxState.chasing, or danger over 0.75) the HUD keeps to the minimum: <html data-gf-chase>, the notices wait (lane.hold, their time
+  // kept), a control hint that comes now waits in its queue, the STEP card and the control card hide, the goal chip stays as one dim line. 1.5 s
+  // after the chase it all comes back. game.json "hud": { "chaseQuiet": false } turns it off. ctx.chaseQuiet; bus 'hud:chase' { on }.
+  if ((manifest.hud || {}).chaseQuiet !== false) {
+    // 1.44.2: the moment a monster comes in (one more of them active) counts too, for 6 s - the chase of a story often starts with the
+    // monster's entrance, before it has seen the player (deguchi 1.7.0 live: the notices of the task that let it in stayed up)
+    let on = false, off = 0, inBefore = 0;
+    systems.push({ id: 'chase-quiet', def: { update: (dt, c, active) => {
+      const L = (ctx.monsters && ctx.monsters.list) || [], inNow = L.filter((m) => m.ai && m.ai.active).length;
+      if (inNow > inBefore && active) off = Math.max(off, 6); inBefore = inNow;
+      const f = ctx.fxState || {}, now = !!((active && (f.chasing || (f.danger || 0) > 0.75)) || ctx.chaseQuietTest);   // chaseQuietTest: check-playtest P75
+      if (now) off = Math.max(off, 1.5); else if (off > 0) off -= dt;
+      const want = now || off > 0; if (want === on) return; on = want; ctx.chaseQuiet = on;
+      if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-gf-chase', on);
+      lane.hold(on); bus.emit('hud:chase', { on });
+    } }, inst: null });
+  }
   // game.json "thoughtVoices": "assets/voice/list.json" (standard 1.13): a thought line with a recording in the list ({ key: { text, file, sec } }) is spoken, and stays up at least as long
   let thoughtVoices = null, thoughtNode = null;
   if (manifest.thoughtVoices && typeof fetch !== 'undefined') fetch(manifest.thoughtVoices).then((r) => (r.ok ? r.json() : {})).then((j) => { thoughtVoices = Object.fromEntries(Object.values(j).map((v) => [v.text, v])); }).catch(() => {});
@@ -1139,13 +1169,16 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
         Object.assign(state, { inv: snap.inv || [...startInv], docsRead: snap.docsRead || [], doors: snap.doors || [], visited: snap.visited || [] });
         prog.restore(snap.prog);
         state.tasks = [...(snap.tasks || [])]; state.flags = [...(snap.flags || [])];
-        for (const id of state.doors) { const d = world.doors.get(id); if (d && d.open() && d.snap) d.snap(); }   // a restored door is already open (no swing on load)
         unremoveSince(snap.gone);
         for (const id of state.inv) remove('item', id);
         for (const k of snap.gone || []) { const [kind, ...r] = k.split(':'); remove(kind, r.join(':')); }
         if (snap.pos) { placeCamera(snap.pos.x, snap.pos.z, snap.pos.floor || 0); fp.yaw = snap.pos.yaw || 0; }
         ctx.checkpoint = snap.cp ? { ...snap.cp } : snap.pos ? { x: snap.pos.x, z: snap.pos.z, yaw: snap.pos.yaw || 0, floor: snap.pos.floor || 0 } : { ...world.spawn, floor: world.spawn.floor || 0 };
       } else { ctx.checkpoint = { ...world.spawn, floor: world.spawn.floor || 0 }; if (!o.keepSave && !TEST_MODE) store.clear(); }
+      // 1.40.1 (夜勤明けの街 2026-11-28 #1 「セーブはその断面をしっかり保存して…死んで戻るとドアがあいていたりして」): every door is put back as the save
+      // has it - open if the save has it open, SHUT if it was opened after the save (before, only the saved ones were opened, and a door opened
+      // since stayed open after a death back to the save). A new game shuts them all. No swing, no event (the games' restore runs after this).
+      for (const [id, d] of world.doors) { if (!d.mesh || d.barrier) continue; const want = state.doors.includes(id); if (want && !d.isOpen) d.open(); else if (!want && d.isOpen) d.close(); if (d.snap) d.snap(); }
       for (const p of ext.reg.persist.list()) p.restore(resume ? (snap.ext && snap.ext[p.id]) ?? null : null, ctx, { ...o, resume, saved: resume ? snap : null });
       title.classList.add('hidden'); hud.classList.remove('hidden'); state.started = true; applyInput();
       // ?scene=<id> (standard 1.12): a known scene of ext.registerTestScenes runs after game:start; an unknown one says so and starts from the beginning
@@ -1205,6 +1238,7 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
       else if (typeof ctx.audio.init === 'function' && !audioHandoff) { try { audioHandoff = preopenContext(); } catch (e) { console.warn('audio preopen', e); } await new Promise((r) => setTimeout(r, 0)); }
     }
     ctx.booted = true;
+    fg.holdDyn = false; if (fg.dyn) { fg.dyn.ema = fg.dyn.target; fg.dyn.bad = fg.dyn.good = 0; }   // 1.46.1: start judging the frames from here
     if (ctx.pixelStyle) ctx.pixelStyle.booted = true;
     if (status) status.textContent = '';
     if (btn) { btn.disabled = false; btn.textContent = saved ? (td.restartLabel || 'はじめから') : 'はじめる'; }

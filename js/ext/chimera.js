@@ -333,7 +333,10 @@ export function installChimera(ext, G) {
   }
   // ---- 1.5.0 (#18): she comes up ahead of you ----
   function goAhead(ps) {
-    const s = Math.min(G.routeLen - 2, Math.max(ps + 8, (G.aheadValveS || 0) + 3.5)), q = at(s);
+    // 1.8.1: far enough beyond the valve that a player wading there (3.0 m/s in the knee water) from where they are, plus 1.5 s to see and
+    // turn, gets to it before she does (2 s under, then 1.7 m/s). Before, 3.5 m beyond: from the gate checkpoint she reached the valve first
+    const v = G.aheadValveS || 0, need = v ? v + 1.95 + Math.max(0, (v - 1.0 - ps) / 3.0 + 1.5 - 2.0) * 1.7 : 0;
+    const s = Math.min(G.routeLen - 2, Math.max(ps + 8, v + 3.5, need)), q = at(s);
     H.sunk = 0; H.sinkAnim = 0; fig.root.visible = false; lit(0);
     H.wait = 2.0; H.dir = -1; H.s = s; H.pressT = 0; H.pressing = false;
     ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: q.x, y: 0.3, z: q.z }, n: 3 });

@@ -10,16 +10,57 @@ const CDP_LIMIT_MS = 300000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EXES = [process.env.BROWSER, "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"].filter(Boolean);
 
+// Throwaway profiles: every launch makes one (cdp-*) in the temp folder. They go on close, when node exits (also on a crash or
+// Ctrl+C), and old ones left by a killed run are swept at the next launch (a running browser keeps its profile locked, so a sweep
+// cannot take a profile in use). 2026-11-29: 386 left-over profiles (~58 MB each) had filled the disk and no browser could start.
+const LIVE = new Map(); // dir -> browser process
+const STALE_MS = 2 * 3600 * 1000;
+function dropProfile(dir) { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch {} LIVE.delete(dir); }
+function dropAll() { for (const [dir, proc] of LIVE) { try { proc && proc.kill(); } catch {} dropProfile(dir); } }
+let hooked = false;
+function hookExit() {
+  if (hooked) return; hooked = true;
+  process.on("exit", dropAll);
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(sig, () => { dropAll(); process.exit(130); });
+  process.on("uncaughtException", (e) => { dropAll(); console.error(e); process.exit(1); });
+}
+export function sweepProfiles(maxAgeMs = STALE_MS) {
+  let n = 0;
+  try {
+    for (const name of fs.readdirSync(os.tmpdir())) {
+      if (!PREFIXES.some((x) => name.startsWith(x))) continue;
+      const dir = path.join(os.tmpdir(), name);
+      if (LIVE.has(dir)) continue;
+      try { if (Date.now() - fs.statSync(dir).mtimeMs < maxAgeMs) continue; fs.rmSync(dir, { recursive: true, force: true }); n++; } catch {} // locked: a browser still uses it
+    }
+  } catch {}
+  return n;
+}
+let swept = false;
+// every kit tool that starts its own browser takes its profile here, so the same clean-up covers it
+const PREFIXES = ["cdp-", "budget-", "aligncheck-", "layoutcheck-", "layoutpng-", "lf-", "check-textures-", "perf-probe-"];
+/** a throwaway browser profile: removed when node exits (crash and Ctrl+C too); old ones are swept the first time */
+export function tempProfile(prefix = "cdp-") {
+  if (!swept) { swept = true; sweepProfiles(); }
+  hookExit();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  LIVE.set(dir, null);
+  return dir;
+}
+/** the browser that uses a tempProfile: killed before its profile is removed at exit */
+export function trackBrowser(dir, proc) { LIVE.set(dir, proc); return proc; }
+
 export async function launch(o = {}) {
   const exe = EXES.find((b) => fs.existsSync(b));
   if (!exe) throw new Error("no Edge / Chrome");
   const W = o.width || 1280, H = o.height || 720;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cdp-"));
+  const dir = tempProfile("cdp-");
   const flags = [`--user-data-dir=${dir}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--autoplay-policy=no-user-gesture-required", "--ignore-gpu-blocklist", `--window-size=${W},${H}`, "--headless=new"];
   // Explicit opt-in for the trusted local pages on GPU-less CI runners.
   if (process.env.GF_SOFTWARE_GL === '1') flags.push('--use-gl=angle', '--use-angle=swiftshader');
   else if (process.platform === "win32") flags.push("--use-angle=d3d11");
   const proc = spawn(exe, [...flags, "about:blank"], { stdio: "ignore", windowsHide: true });
+  LIVE.set(dir, proc);
   let port = null;
   for (let i = 0; i < 150 && !port; i++) {
     const f = path.join(dir, "DevToolsActivePort");
@@ -34,6 +75,7 @@ export async function launch(o = {}) {
     wsUrl = list.find((t) => t.type === "page")?.webSocketDebuggerUrl;
     if (!wsUrl) await sleep(100);
   }
+  if (!wsUrl) { try { proc.kill(); } catch {} await sleep(300); dropProfile(dir); throw new Error(`the browser did not start (${exe}; no DevTools ${port ? "page" : "port"}) - is the disk full?`); }
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => ((ws.onopen = res), (ws.onerror = rej)));
   let seq = 0;
@@ -124,9 +166,7 @@ export async function launch(o = {}) {
       } catch {}
       proc.kill();
       await sleep(400);
-      try {
-        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-      } catch {}
+      dropProfile(dir);
     },
   };
   return page;

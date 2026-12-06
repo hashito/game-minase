@@ -1,4 +1,4 @@
-/* game-kit bbc2c8da: js/render-presets.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 10f26c2c: js/render-presets.js — edit in game-kit and run tools/kit-sync.js */
 // One-call looks for three.js r170 games: renderer colour management / tone mapping / pixel-ratio cap, a procedural
 // PMREM environment (no file to download), a light rig with one shadow light, fog, cheap post (vignette, grain,
 // half-res bloom; a CSS overlay on phones), quality tiers (auto-detect + auto-downgrade + a settings <select>), a
@@ -46,6 +46,9 @@ export function createRenderer(o = {}) {
   const tier = o.tier || detectTier(browserEnv());
   const t = tierOf(tier);
   const renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: o.antialias ?? t.antialias, powerPreference: "high-performance", stencil: false, ...(o.params || {}) });
+  // 1.46.1 (水無瀬病院 2026-12-06): ask the GPU its limits now, while it is idle (three caches them). Asked later (the texture library) the
+  // call waited behind the environment's and the boot's shader compiles: 1.4 s of a frozen title
+  try { renderer.capabilities.getMaxAnisotropy(); } catch (e) { /* no GL yet */ }
   setupRenderer(renderer, o.preset || "office", t);
   return renderer;
 }

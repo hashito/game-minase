@@ -1,4 +1,4 @@
-/* game-kit 9d1dd813: js/frame-guard.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 10f26c2c: js/frame-guard.js — edit in game-kit and run tools/kit-sync.js */
 // Frame pacing guard for three.js games: find and remove hitches (カクつき).
 // No three.js import (renderer / scene are duck-typed), so the logic runs and is tested in Node.
 //  - FrameStats: frame times in a ring buffer, p50 / p95 / p99 / max, a log of hitches with what the frame did
@@ -284,15 +284,73 @@ const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame !== "un
 //          geometry and textures are on the GPU before they first appear
 //  budgetMs: texture uploads are spread over frames so the veil keeps animating
 // -> { ms, programs (linked by this), textures }
+/** the batches prewarm draws one at a time: lists of objects (subtrees holding no light, or single meshes) of at most `max` meshes a batch,
+ *  in scene order. A batch is drawn on layer 31 with every light, so it need not be one subtree. */
+export function prewarmBatches(roots, max = 150) {
+  const items = [];
+  const walk = (r) => {
+    let n = 0, light = false;
+    r.traverse((x) => { if (x.isMesh || x.isPoints || x.isLine || x.isSprite) n++; if (x.isLight) light = true; });
+    if (!n) return;
+    if (!light && n <= max) { items.push([r, n, true]); return; }
+    if ((r.isMesh || r.isPoints || r.isLine || r.isSprite) && r.material) items.push([r, 1, false]);   // itself only (its subtree is walked)
+    for (const c of r.children) walk(c);
+  };
+  for (const r of roots) walk(r);
+  const out = [];
+  let cur = [], k = 0;
+  for (const [o, n, deep] of items) { if (k + n > max && cur.length) (out.push(cur), (cur = []), (k = 0)); cur.push([o, deep]); k += n; }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** one object for each kind of program in the scene (material, instancing / skinning / morphs, shadow receiving, the geometry's extra
+ *  attributes, points / lines / sprites); null when one of them holds a light in its subtree (three's compile(object, camera, scene) would
+ *  count that light twice) - then the caller compiles the whole scene */
+export function prewarmReps(scene) {
+  const reps = new Map();
+  let unsafe = false;
+  scene.traverse((x) => {
+    if (!(x.isMesh || x.isPoints || x.isLine || x.isSprite) || !x.material) return;
+    const g = x.geometry, a = (g && g.attributes) || {}, m = (g && g.morphAttributes) || {};
+    const key = [[].concat(x.material).map((q) => q.id).join(','), x.type, !!x.isInstancedMesh, !!x.instanceColor, !!x.isSkinnedMesh, !!x.isBatchedMesh, !!x.receiveShadow,
+      !!a.uv1, !!a.uv2, !!a.uv3, !!a.tangent, !!a.color, !!m.position, !!m.normal, !!m.color].join('|');
+    if (reps.has(key)) return;
+    reps.set(key, x);
+    x.traverse((y) => { if (y.isLight) unsafe = true; });
+  });
+  return unsafe ? null : [...reps.values()];
+}
+
 export async function prewarm(renderer, scene, camera, o = {}) {
   const t0 = now();
   const p0 = renderer.info && renderer.info.programs ? renderer.info.programs.length : 0;
   const extra = [].concat(o.extra || []).filter(Boolean);
   const holder = [];
   for (const x of extra) if (!x.parent) (scene.add(x), holder.push(x));
-  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
-  else if (renderer.compile) renderer.compile(scene, camera);
-  let textures = 0;
+  // 1.46.1 (水無瀬病院 2026-12-06 「最初にかなり重たくなって操作不能」): compileAsync hands every program to the GPU and waits for them
+  // across frames (KHR_parallel_shader_compile: no blocking link; never ask a program's uniforms / info log before it is ready). The
+  // warm-up frame below is drawn in batches. o.target: the render target the programs are for (a screen effect's), set around each step
+  // only. o.compile === false: the caller compiled already. o.progress(k): 0..1 as it goes.
+  const budget = o.budgetMs ?? 8;
+  const onTarget = (fn) => { if (o.target === undefined || !renderer.setRenderTarget) return fn(); const rt0 = renderer.getRenderTarget(); renderer.setRenderTarget(o.target); try { return fn(); } finally { renderer.setRenderTarget(rt0); } };
+  if (o.compile !== false) {
+    // one object for each kind of program (prewarmReps): three's compile(scene) works out every object's program parameters (1.7 s for
+    // the thousands of meshes of a dot world, one long task); one per kind, a few at a time with the page given back, is the same set
+    const reps = renderer.compileAsync && o.reps !== false ? prewarmReps(scene) : null;
+    if (reps && reps.length) {
+      const waits = [];
+      let t = now();
+      for (const x of reps) {
+        try { waits.push(onTarget(() => renderer.compileAsync(x, camera, scene))); } catch (e) { /* drawn below */ }
+        if (now() - t > budget) (await nextFrame(), (t = now()));
+      }
+      await Promise.all(waits.map((w) => Promise.resolve(w).catch(() => {})));
+    } else if (renderer.compileAsync) await onTarget(() => renderer.compileAsync(scene, camera));
+    else if (renderer.compile) onTarget(() => renderer.compile(scene, camera));
+  }
+  if (o.progress) o.progress(0.5);
+  let textures = 0, nBatches = 0;
   if (o.textures !== false && renderer.initTexture) {
     let t = now();
     for (const tex of collectTextures([scene, ...extra])) {
@@ -325,7 +383,26 @@ export async function prewarm(renderer, scene, camera, o = {}) {
     // shadow maps are drawn once even when they normally update on demand
     const sm = renderer.shadowMap;
     if (sm && sm.enabled && sm.autoUpdate === false) sm.needsUpdate = true;
-    renderer.render(scene, camera);
+    const batches = !only && camera && camera.layers && o.chunkRender !== false ? prewarmBatches([scene], o.batchMeshes ?? 150) : [];
+    nBatches = batches.length;
+    if (batches.length > 1) {
+      // 1.46.1: the warm-up frame batch by batch (layer 31: the batch and every light), the page given back between batches - its first
+      // draw uploads every mesh, one frame of all of them was a 0.9-1.2 s long task
+      const mask = camera.layers.mask, lights = [];
+      scene.traverse((x) => { if (x.isLight && !x.layers.isEnabled(LAYER)) (x.layers.enable(LAYER), lights.push(x)); });
+      camera.layers.set(LAYER);
+      let t = now();
+      try {
+        for (const [i, batch] of batches.entries()) {
+          if (o.progress) o.progress(0.75 + 0.25 * i / batches.length);
+          const on = [];
+          for (const [x, deep] of batch) { if (deep) x.traverse((y) => { if (!y.layers.isEnabled(LAYER)) on.push(y); }); else if (!x.layers.isEnabled(LAYER)) on.push(x); }
+          for (const x of on) x.layers.enable(LAYER);
+          try { onTarget(() => renderer.render(scene, camera)); } finally { for (const x of on) x.layers.disable(LAYER); }
+          if (now() - t > budget) (await nextFrame(), (t = now()));
+        }
+      } finally { camera.layers.mask = mask; for (const x of lights) x.layers.disable(LAYER); }
+    } else onTarget(() => renderer.render(scene, camera));
     for (const x of culled) x.frustumCulled = true;
     for (const x of shown) x.visible = false;
     for (const l of muted) l.visible = true;
@@ -334,7 +411,7 @@ export async function prewarm(renderer, scene, camera, o = {}) {
   if (only && camera && camera.layers) { camera.layers.mask = camMask; for (const x of layerOn) x.layers.disable(LAYER); }
   for (const x of holder) scene.remove(x);
   const p1 = renderer.info && renderer.info.programs ? renderer.info.programs.length : 0;
-  const r = { ms: Math.round(now() - t0), programs: p1 - p0, textures };
+  const r = { ms: Math.round(now() - t0), programs: p1 - p0, textures, batches: nBatches };
   if (o.onDone) o.onDone(r);
   return r;
 }
@@ -436,7 +513,9 @@ export class FrameGuard {
         if (this.o.onHitch) this.o.onHitch(h);
         if (this.log) console.warn(`[frame-guard] hitch ${h.ms} ms ${h.label}`, h.tags);
       }
-      if (this.dyn) {
+      // 1.46.1 (水無瀬病院 2026-12-06 「最初にかなり重たくなって操作不能」): no resolution change while held (the title, until the boot is done):
+      // the boot's frames are slow by nature, and setPixelRatio -> setSize waits on a GPU busy compiling (6 s of a frozen title)
+      if (this.dyn && !this.holdDyn) {
         const r = this.dyn.update(ms);
         if (r !== null && this.renderer && this.renderer.setPixelRatio) this.renderer.setPixelRatio(r);
       }

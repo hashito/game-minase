@@ -11,7 +11,7 @@
 //     and in the chase the way back (the valves, the watertight door) is lit
 // Everything (frames, stacks, photos, the pixel font) is loaded and every mesh compiled before the start button opens (pixel games load first).
 import * as THREE from 'three';
-import { loadFrameSet, createFigure, buildStackGeometry, loadPixels, stripVolume } from '../kit/sprite-stack-mesh.js';
+import { loadFrameSet, createFigure, createFigureAsync, buildStackGeometry, loadPixels, stripVolume } from '../kit/sprite-stack-mesh.js';
 import { turnToward } from '../kit/sprite-stack-anim.js';
 import { installPhotoHooks, preparePhotos } from './photos.js';
 import { palette, dotifyScene } from '../kit/dot-world.js';
@@ -85,6 +85,12 @@ export default async function dotLayer(ext, { manifest, data }) {
     m.customProgramCacheKey = () => `dot-fig-${self}-${FIG_KNEE}-${FIG_CAP}-${tint ? tint.join(',') : ''}`;
     return m;
   };
+  // 1.8.1 (2026-12-06 「最初にかなり重たくなって操作不能」): the people's frames are meshed here, a frame at a time with the page given back
+  // between (kit createFigureAsync); game:ready only puts them in place. Before, both were meshed in one go there (4 s of one long task).
+  // あれ is meshed for the kit model's scale 1.12 (people.js); game:ready corrects it if the model's scale differs
+  const ARE_K = 1.12;
+  const hinaPre = await createFigureAsync(THREE, hinaSet, { height: 1.6, material: figMat(0.3, 'dot-hinata'), name: 'hinata', holdOk: ['fear'] });
+  const arePre = await createFigureAsync(THREE, areSet, { height: 1.85 / ARE_K, material: figMat(0.1, 'dot-are', [0.64, 0.68, 0.7]), name: 'are', holdOk: ['attack', 'fear'] });
   const geoCache = new Map();
   const stackGeo = (k) => {
     if (!geoCache.has(k)) { const s = stackIndex[k]; geoCache.set(k, buildStackGeometry(THREE, stripVolume(stackPx[k], s.w, s.d, s.n, 0), { mpp: s.mpp })); }
@@ -361,7 +367,7 @@ export default async function dotLayer(ext, { manifest, data }) {
     let hina = null;
     if (G.hina && G.hina.root) {
       const H = G.hina;
-      hina = createFigure(THREE, hinaSet, { height: 1.6, material: figMat(0.3, 'dot-hinata'), name: 'hinata', holdOk: ['fear'] });
+      hina = hinaPre;
       const keep = new Set(); hina.root.traverse((x) => keep.add(x));
       hideOwn(H.root, keep);
       H.root.add(hina.root);
@@ -380,14 +386,15 @@ export default async function dotLayer(ext, { manifest, data }) {
     let are = null;
     if (G.chimera && G.chimera.root) {
       const C = G.chimera, k = C.root.scale.x || 1;
-      are = createFigure(THREE, areSet, { height: 1.85 / k, material: figMat(0.1, 'dot-are', [0.64, 0.68, 0.7]), name: 'are', holdOk: ['attack', 'fear'] });
+      are = arePre; if (Math.abs(k - ARE_K) > 1e-3) are.root.scale.setScalar(ARE_K / k);
       are.root.position.y = -0.15 / k;   // the kit model stands 0.15 above the floor (its hips at the water line); the frames stand on the floor
       if (hdOk) {
         let asked = false;
         const addHd = () => { if (asked) return; asked = true; D.areHd = 'loading';
           loadFrameSet(THREE, at('assets/figures/are-hd.json')).then((set) => {
-            const hd = createFigure(THREE, set, { height: 1.85 / k, motions: ['idle', 'walk', 'attack', 'fear'], material: figMat(0.1, 'dot-are-hd', [0.64, 0.68, 0.7]), name: 'are-hd', holdOk: ['attack', 'fear'] });
+            return createFigureAsync(THREE, set, { height: 1.85 / k, motions: ['idle', 'walk', 'attack', 'fear'], material: figMat(0.1, 'dot-are-hd', [0.64, 0.68, 0.7]), name: 'are-hd', holdOk: ['attack', 'fear'] }).then((hd) => {   // 1.8.1: a frame at a time (a 2-4 s long task in play before)
             hd.root.position.y = -0.15 / k; hd.root.visible = false; C.root.add(hd.root); set.px = null; are.hd = hd; D.areHd = 'ready';
+            });
           }).catch(() => { D.areHd = 'none'; });
         };
         ext.on('game:start', () => setTimeout(addHd, 1500)); if (ctx.state && ctx.state.started) setTimeout(addHd, 1500);

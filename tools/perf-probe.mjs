@@ -16,6 +16,7 @@
 // Without --script the page just runs for --duration seconds. Every frame belongs to the last p.mark().
 // The page can call window.__perf.mark('label') / window.__perf.note('chunk', ms) itself (frame-guard.js
 // does when it sees the probe), so game-side work such as chunk builds shows up in the hitch list.
+import { tempProfile, trackBrowser } from "./cdp.mjs";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -113,7 +114,7 @@ const INJECT = `(() => {
 })();`;
 
 // ---- browser + CDP ------------------------------------------------------------------------------
-const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "perf-probe-"));
+const profileDir = tempProfile("perf-probe-");
 const flags = [
   `--user-data-dir=${profileDir}`,
   "--remote-debugging-port=0",
@@ -131,7 +132,7 @@ const flags = [
 if (!has("--headed")) flags.push("--headless=new");
 if (has("--swiftshader")) flags.push("--use-angle=swiftshader", "--enable-unsafe-swiftshader");
 else if (process.platform === "win32") flags.push("--use-angle=d3d11");
-const proc = spawn(exe, [...flags, "about:blank"], { stdio: "ignore" });
+const proc = spawn(exe, [...flags, "about:blank"], { stdio: "ignore" }); trackBrowser(profileDir, proc);
 const cleanup = () => {
   try {
     proc.kill();
