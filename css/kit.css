@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: css/kit.css — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: css/kit.css — edit in game-kit and run tools/kit-sync.js */
 /* game-kit: shared styles for first-person browser games (windows, HUD, buttons, touch controls,
    status chips, steppers, kanban, app-like software screens, tabs, stamps, share buttons; at the end
    progression pg-*, sim UI nt-/tb-/dl-/ch-*, journal jr-* / stream veil st-* / hiding hd-*, chat cx-*).
@@ -3993,6 +3993,8 @@ body.touch #say.on { pointer-events: auto; }   /* a tap on the thought band open
 .mgx.mgx--photo-full .mgx-photo-read span { background: rgba(0, 0, 0, 0.6); }  /* pair-ok */
 .mgx.mgx--photo-full .mgx-msg { position: absolute; z-index: 3; left: 0; right: 0; bottom: 196px; margin-inline: auto; transform: none; width: fit-content; max-width: calc(100% - 24px); height: auto; margin-block: 0; padding: 4px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.62); color: #f4efe4; overflow: visible; }  /* pair-ok: centred by margins (the line's 'in' animation moves it with transform) */
 .mgx.mgx--photo-full .mgx-msg:empty { display: none; }
+/* 1.46.5 (鏡屋, P24): the 1.37.0 held box (contain: size) has no size of its own here, where the line is as large as its text: on a phone the message was cut */
+@media (max-width: 560px) { .mgx.mgx--photo-full .mgx-msg { contain: none; max-height: none; overflow: visible; } }
 .mgx.mgx--photo-full .mgx-photo-pad { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 18px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "stick gauges shutter"; align-items: end; gap: 12px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5)); pointer-events: none; }  /* pair-ok */
 .mgx.mgx--photo-full .mgx-photo-pad > * { pointer-events: auto; }

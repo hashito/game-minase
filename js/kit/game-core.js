@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
 // The standard bootstrap of a 3D first-person game (docs/standard-3d.md). Wires the standard modules from DATA (game.json + data/*.json):
 //   runtime base  render-presets (renderer, lights, fog, post, quality tiers; the preset may be a name or { base, ...overrides }),
 //                 frame-guard (?perf overlay, dynamic resolution, job queue), controller (walk / look / touch),
@@ -37,7 +37,7 @@ import { ProgressUI } from './progress-ui.js';
 import { createInventory, viewItemHtml } from './inventory-ui.js';
 import { createReleaseNotes } from './release-notes.js';
 import { Store } from './store.js';
-import { Audio, preopenContext } from './audio.js';
+import { Audio, preopenContext, warmAudioOut } from './audio.js';
 import * as MG from './task-minigames.js';
 import { buildWorld, pickInteractable, pickInteractableAt, selectablesOf } from './world-from-plan.js';
 import { lockedLabel, exposeGf } from './interact-select.js';
@@ -78,7 +78,7 @@ import { installTimedShot } from './timed-shot.js';
 import { VoiceQueue } from './voice-queue.js';
 import { installNpcAudit } from './npc-audit.js';
 
-export const CORE_VERSION = '1.46.1';
+export const CORE_VERSION = '1.46.9';
 // the mini game library's types (js/mg-library.js LIBRARY; test/story-hooks.test.mjs keeps the two equal): game.json "minigames" naming one of these loads the library
 export const MG_LIB_TYPES = ['pour', 'turn-dials', 'match-mark', 'timing', 'code-drums', 'tune-radio', 'trace-path', 'slide-tiles', 'search-dark', 'rotate-pipes', 'sort-items', 'memory-pairs', 'lock-pick', 'photo-focus', 'rhythm-taps', 'connect-dots', 'balance-scale', 'echo-bells', 'switch-panel', 'rotate-pieces', 'count-shadows', 'spot-difference', 'maze-path', 'cipher-wheel', 'steady-hand', 'pump-gauge', 'order-steps', 'compass-bearing', 'mirror-beam', 'kana-word', 'jug-measure', 'hold-breath', 'layer-board', 'darkroom-develop', 'tape-splice', 'switchboard', 'steam-letter', 'puzzle-box', 'rubbing', 'knot-untangle', 'torn-paper', 'safe-listen', 'footprint-track'];
 const $ = (id) => document.getElementById(id);
@@ -245,6 +245,9 @@ export function createGame(cfg) {
   renderer.setSize(innerWidth, innerHeight, false);
   if (manifest.style === 'pixel' && cfg.mods && cfg.mods.pixel) ctx.pixelStyle = cfg.mods.pixel.createPixelStyle({ THREE, renderer, scene, canvas, options: manifest.pixel || {} });
   const fg = ctx.frameGuard = new FrameGuard({ renderer, overlay: FrameGuard.query(), dynres: pixelLowres ? undefined : { targetMs: 1000 / 40, min: ctx.isTouch ? 0.6 : 0.8, max: Math.min(devicePixelRatio || 1, look.tier === 'high' ? 2 : 1.5) } });   // ?perf shows hitches
+  const audioOut = warmAudioOut();
+  renderer.kitTHREE = THREE;   // 1.46.3: for prewarm's clipping planes
+  renderer.kitDraw = () => look.render();   // 1.46.2: prewarm asks the game's own frame which target the scene is drawn into (frame-guard tapDraw)
   fg.holdDyn = true;   // 1.46.1: the resolution stays put until the boot is done (frame-guard holdDyn)
   ctx.jobs = new JobQueue({ budgetMs: 3, guard: fg });
 
@@ -823,7 +826,7 @@ export function createGame(cfg) {
       onEmphasize: (tg, on) => { if (gd.onEmphasize) return gd.onEmphasize(tg, on, ctx); glow(tg && tg.game, on); return true; },
       steps: t.steps.map((s, i) => ({
         id: `${t.id}.${i}`, title: kt(s.text), body: kt(s.body || ''), hint: kt(s.hint || (i === 0 ? t.hint : undefined)), emphasize: 'glow', target: s.emphasis ? { game: s.emphasis } : undefined,
-        done: s.done === 'room' ? () => state.room === stepRoom(s, t) : s.done === 'look' ? () => !!ctx.target && `${ctx.target.kind}:${ctx.target.id}` === s.emphasis : s.done === 'task' ? () => state.tasks.includes(t.id) : undefined,
+        done: s.done === 'room' ? () => state.room === stepRoom(s, t) || (s.past || []).includes(state.room) : s.done === 'look' ? () => !!ctx.target && `${ctx.target.kind}:${ctx.target.id}` === s.emphasis : s.done === 'item' ? () => state.inv.includes(String(s.emphasis || '').replace(/^item:/, '')) : s.done === 'task' ? () => state.tasks.includes(t.id) : undefined,
       })),
     });
   }
@@ -1234,6 +1237,7 @@ ${it.desc}` : ''}`, ...(it.photo ? { img: it.photo } : {}) };
     // prepared here it stays private until the first click / key, which then only adopts and resumes it (js/audio.js prepare)
     // (1.16.4) a game's own sound class (or one with its own init()) cannot adopt: the kit opens the context for it instead, handed to its first `new AudioContext()`
     if (ctx.audio && !ctx.audio.ctx) {
+      await audioOut();   // 1.46.2: the audio service is up before the first context (warmAudioOut)
       if (ctx.audio instanceof Audio && ctx.audio.init === Audio.prototype.init) { try { await ctx.audio.prepare(); } catch (e) { console.warn('audio prepare', e); } }
       else if (typeof ctx.audio.init === 'function' && !audioHandoff) { try { audioHandoff = preopenContext(); } catch (e) { console.warn('audio preopen', e); } await new Promise((r) => setTimeout(r, 0)); }
     }

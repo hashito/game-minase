@@ -12,6 +12,7 @@
 //   (exit 1 on an error). Needs a real GPU: on a machine without one (GF_SOFTWARE_GL=1) it only runs the static part and says so.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { launch } from './cdp.mjs';
 
@@ -75,7 +76,7 @@ async function main() {
   else {
     let url = opt('--url', null);
     if (!url) {
-      const port = 8600 + Math.floor(Math.random() * 300);
+      const port = await new Promise((ok, no) => { const q = net.createServer(); q.once('error', no); q.listen(0, '127.0.0.1', () => { const n = q.address().port; q.close(() => ok(n)); }); });   // a free one (a random 8600-8899 could be another local service's page)
       const serve = fs.existsSync(path.join(dir, 'tools/serve.js')) ? path.join(dir, 'tools/serve.js') : path.join(import.meta.dirname, 'serve.js');
       server = spawn(process.execPath, [serve, '--port', String(port), ...(root ? ['--root', path.resolve(dir, root)] : [])], { cwd: dir, stdio: 'ignore' });
       url = `http://127.0.0.1:${port}/${sub}`;
@@ -85,19 +86,34 @@ async function main() {
     try {
       await p.send('Page.addScriptToEvaluateOnNewDocument', { source: INIT });
       if (THR > 1) await p.send('Emulation.setCPUThrottlingRate', { rate: THR });
+      // 1.46.3: the browser was started a moment ago with a new profile; its own start (accounts, the system font list, the audio service) held
+      // the page's first text layout for 5 s, which no visitor with an open browser meets. It settles on a page of text from the same place
+      // (no WebGL: the shader cache stays cold, as on a first visit)
+      const settle = Number(opt('--settle', 8));
+      if (settle > 0) { await p.goto(new URL('/game.json', url).href).catch(() => {}); await p.sleep(settle * 1000); }
       await p.goto(url);
-      await p.waitFor(`(() => { const b = document.getElementById('start-btn'); return b && !b.disabled; })()`, 240000);
+      await p.waitFor(`(() => { const b = document.getElementById('start-btn'); return b && !b.disabled; })()`, 240000).catch(async (e) => { const st = await p.eval(`JSON.stringify({ button: (document.getElementById('start-btn') || {}).textContent, status: (document.getElementById('boot-status') || {}).textContent, booted: !!(window.__game && window.__game.booted) })`).catch(() => '?'); throw new Error(`${e.message} ${st}`); });
       const r0 = await p.eval(`({ t: performance.now(), links: window.__gfStart.links, titleAt: window.__gfStart.titleAt })`);
       await p.eval(`(window.__gfStart.startAt = performance.now(), document.getElementById('start-btn').click(), 1)`);
+      // 1.46.4: a game in blocks (js/block-loader.js, 夜勤明けの街) does its warm-up behind an opaque loading card that the start button opens:
+      // the card is a loading screen (the title's limits), and play begins with the card's own button
+      let card = 0;
+      await p.sleep(250);
+      if (await p.eval(`!!document.querySelector('.gf-block-load.on')`)) {
+        await p.waitFor(`(() => { const b = document.querySelector('.gf-block-load.on .gf-bl-go'); return b && !b.disabled; })()`, 240000);
+        const r1 = await p.eval(`({ t: performance.now(), links: window.__gfStart.links, was: window.__gfStart.startAt })`);
+        card = r1.t - r1.was; r0.links = r1.links;
+        await p.eval(`(window.__gfStart.startAt = performance.now(), document.querySelector('.gf-block-load.on .gf-bl-go').click(), 1)`);
+      }
       await p.sleep(SEC * 1000);
       const M = await p.eval(`window.__gfStart`);
       const fpsWindows = [];
       for (let w = 0; w + 2 <= SEC; w += 2) { const n = M.frames.filter(([t]) => t - M.startAt >= w * 1000 && t - M.startAt < (w + 2) * 1000).length; fpsWindows.push({ from: w, to: w + 2, fps: n / 2 }); }
-      m = { url, throttle: THR, buttonAt: Math.round(r0.t), titleAt: Math.round(r0.titleAt), startAt: M.startAt, tasks: M.tasks, linksBefore: r0.links, linksAfterStart: M.links - r0.links, fpsWindows };
+      m = { url, throttle: THR, buttonAt: Math.round(r0.t), titleAt: Math.round(r0.titleAt), startAt: M.startAt, cardMs: Math.round(card), tasks: M.tasks, linksBefore: r0.links, linksAfterStart: M.links - r0.links, fpsWindows };
       const j = judgeStart(m);
       errors.push(...j.errors); warnings.push(...j.warnings);
       const play = M.tasks.filter((t) => t.at >= M.startAt), title = M.tasks.filter((t) => t.at < M.startAt && t.at + t.ms > r0.titleAt);
-      console.log(`check-start ${url} (CPU x${THR}): title at ${(r0.titleAt / 1000).toFixed(1)} s, start button at ${(r0.t / 1000).toFixed(1)} s; title long tasks ${title.length} (max ${Math.max(0, ...title.map((t) => t.ms))} ms); after the start ${play.length} (max ${Math.max(0, ...play.map((t) => t.ms))} ms), fps ${fpsWindows.map((w) => w.fps.toFixed(0)).join(' / ')}, programs linked in play ${m.linksAfterStart}`);
+      console.log(`check-start ${url} (CPU x${THR}): title at ${(r0.titleAt / 1000).toFixed(1)} s, start button at ${(r0.t / 1000).toFixed(1)} s${card ? `, then a loading card of ${(card / 1000).toFixed(1)} s` : ''}; title long tasks ${title.length} (max ${Math.max(0, ...title.map((t) => t.ms))} ms); after the start ${play.length} (max ${Math.max(0, ...play.map((t) => t.ms))} ms), fps ${fpsWindows.map((w) => w.fps.toFixed(0)).join(' / ')}, programs linked in play ${m.linksAfterStart}`);
     } catch (e) { errors.push(`the game did not start: ${e.message}`); }
     finally { await p.close().catch(() => {}); if (server) server.kill(); }
   }

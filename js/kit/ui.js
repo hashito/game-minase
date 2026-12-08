@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/ui.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/ui.js — edit in game-kit and run tools/kit-sync.js */
 // Windows and short messages over a first-person game (style: css/kit.css). From ひだまり薬局 js/ui.js.
 // One window at a time; while one is open the controller should not move (pass `isBlocked: () => !!ui.open`).
 //
@@ -42,12 +42,12 @@ export function splitSay(html, max = 60) {
   return pages.map((p) => head + p);
 }
 // key names in a line follow the device (W18; feedback 2026-11-02, コトリバコ's step cards said 「近づいて [E]」 on a phone): touch -> タップ /
-// the menu, a gamepad -> [A]; the keyboard keeps the text (pure: test/say-line.test.mjs)
+// the menu, a gamepad -> [A]; 「懐中電灯（F）」 loses its key on touch (1.47.4, the button has the name); the keyboard keeps the text (pure: test/say-line.test.mjs)
 export function keyText(text, input = 'mouse') {
   const t = String(text);
   if (input === 'pad') return t.replace(/\[E\]/g, '[A]');
   if (input !== 'touch') return t;
-  return t.replace(/ ?\[E\] ?/g, 'タップ').replace(/（Tab）/g, '（右上のメニュー）').replace(/Tab（手帳）か M/g, '右上のメニュー').replace(/Tab で手帳、M で地図を開ける/g, '右上のメニューで手帳と地図を開ける');
+  return t.replace(/ ?\[E\] ?/g, 'タップ').replace(/（[FCQRG]）/g, '').replace(/（Tab）/g, '（右上のメニュー）').replace(/Tab（手帳）か M/g, '右上のメニュー').replace(/Tab で手帳、M で地図を開ける/g, '右上のメニューで手帳と地図を開ける');
 }
 
 export class SayLine {

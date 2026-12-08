@@ -2,7 +2,7 @@
 // Builds the public site into public/ for Firebase Hosting (no dependencies).
 // - copies the game (index.html, game.json, css, js, assets, vendor, data — the game fetches game.json and data/*.json at runtime)
 // - injects SEO meta, OGP / Twitter card, JSON-LD and (when site.json has gaId) the GA4 tag
-//   (site.json: name, nameEn, domain, description, ogImage, gaId, titleSuffix, genre, ogImageAlt, author, authorUrl)
+//   (site.json: name, nameEn, domain, description, ogImage, gaId, titleSuffix, genre, ogImageAlt, author, authorUrl, notFound)
 // - writes robots.txt, sitemap.xml, 404.html and the Search Console verification file
 const fs = require('fs');
 const path = require('path');
@@ -93,6 +93,8 @@ const head = [
 
 let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>\n${head}`);
+// links between the sites of the fleet on the first screen (<game>/fleet-sites.json, tools/fleet-links.cjs)
+if (fs.existsSync(path.join(__dirname, 'fleet-links.cjs'))) html = require('./fleet-links.cjs').withFleetLinks(html, ROOT, site);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
@@ -100,13 +102,16 @@ fs.writeFileSync(
   path.join(OUT, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${url}</loc><lastmod>${lastmod}</lastmod></url>\n</urlset>\n`,
 );
+// the 404 page speaks for the game itself: site.json "notFound": { text, link, bg, ink, accent, font } (all optional; a plain page without it)
+const nf = { text: 'ページが見つかりません', link: '入口へ戻る', bg: '#f5f5f2', ink: '#222222', accent: '#0b57a4', font: 'system-ui,sans-serif', ...(site.notFound || {}) };
+const css = (v) => String(v).replace(/[<>{};]/g, '');
 fs.writeFileSync(
   path.join(OUT, '404.html'),
   `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>見つかりません｜${esc(site.name)}</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#000;color:#ccc;font-family:serif;text-align:center;padding:16px}a{color:#e33}</style>
-</head><body><div><p style="font-size:22px">……この頁の調書は、まだ作られていない。</p><p><a href="/">入口へ戻る</a></p></div></body></html>
+<style>body{margin:0;min-height:100vh;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:${css(nf.bg)};color:${css(nf.ink)};font-family:${css(nf.font)};text-align:center;padding:16px}a{color:${css(nf.accent)};font-size:18px}</style>
+</head><body><div><p style="font-size:22px">${esc(nf.text)}</p><p><a href="/">${esc(nf.link)}</a></p></div></body></html>
 `,
 );
 // Search Console HTML-file verification: put google<token>.html in tools/ and it is copied as is

@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/station-looks.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/station-looks.js — edit in game-kit and run tools/kit-sync.js */
 // Work places that look like the thing itself (standard 1.10.15, deguchi kit-feedback K10): plan.stations[i].look turns the green console box
 // into an object, and .mount says where it stands. The box stays as the invisible [E] target.
 //   mount 'top'    on the furniture under it (a desk / table top at 0.72 m)
@@ -72,7 +72,15 @@ export function stationModel(kind) {
       b(0.2, 0.03, 0.08, std({ color: 0xc9a227 }), 0.32, 0.015, 0.18); cyl(0.012, 0.012, 0.16, std({ color: 0x1d4fa0 }), -0.3, 0.012, 0.2, 8).rotation.z = Math.PI / 2;
       break;
     }
-    case 'phone': b(0.24, 0.07, 0.2, cream, 0, 0.035, 0); handset(g, 0, 0.1, -0.03, cream).rotation.z = Math.PI / 2; break;
+    case 'phone': {                                                         // a desk push-button phone: the handset lies across the back, keys and a lamp row in front, a coiled cord
+      b(0.24, 0.05, 0.2, cream, 0, 0.025, 0); b(0.24, 0.02, 0.07, cream, 0, 0.06, -0.055);
+      const keys = face(0.11, 0.095, faceMat(176, 152, (q) => { q.fillStyle = '#3a3c3c'; q.fillRect(0, 0, 176, 152); for (let i = 0; i < 12; i++) { const x = 6 + (i % 3) * 57, y = 5 + Math.floor(i / 3) * 37; q.fillStyle = '#f2efe6'; q.fillRect(x, y, 50, 31); q.fillStyle = '#222'; q.font = font(20); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(KEYS[i], x + 25, y + 17); } }), 0.035, 0.0515, 0.042);
+      keys.rotation.x = -Math.PI / 2;
+      for (let i = 0; i < 3; i++) b(0.03, 0.006, 0.016, i ? grey : red, -0.075, 0.053, 0.012 + i * 0.03);
+      const hs = handset(g, 0, 0.1, -0.055, dark); hs.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+      coil(g, -0.13, 0.1, -0.05, -0.13, 0.095, 0.06, dark);
+      break;
+    }
     case 'monitors': {
       [-0.42, 0, 0.42].forEach((x, i) => {
         const shell = std({ color: 0xcfc8b4, roughness: 0.6 });

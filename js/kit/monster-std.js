@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/monster-std.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/monster-std.js — edit in game-kit and run tools/kit-sync.js */
 // The default monster pack (standard 1.5; rules S12 / S20). Driven by DATA: manifest data.monsters = data/monsters.json (schema/monsters.schema.json).
 //   { "early": { "stages": 2 },
 //     "monsters": [ { "id": "windmill", "look": "windmill", "phases": [ { "preset": "early", "untilStage": "L3" }, { "preset": "normal" } ],
@@ -150,7 +150,7 @@ export function installMonsters(ctx) {
   // the scripted near attack (S8): once, it never touches you
   const startNear = (m, spec) => {
     const from = pointOf(spec.from) || farSpawn(m), target = pointOf(spec.target) || from;
-    m.near = new NearAttack(nav, { from, target, ...(spec.stop ? { stop: spec.stop } : {}), ...(spec.speed ? { speed: spec.speed } : {}) });
+    m.near = new NearAttack(nav, { from, target, ...(spec.stop ? { stop: spec.stop } : {}), ...(spec.speed ? { speed: spec.speed } : {}), ...(spec.leave ? { leave: spec.leave, leaveSpeed: spec.leaveSpeed } : {}) });
     m.nearDone = true; m.spawned = true; m.ai.despawn();
     bus.emit('monster:near-start', { id: m.def.id });
   };
@@ -245,7 +245,7 @@ export function installMonsters(ctx) {
         const fy = ctx.world.floorY ? ctx.world.floorY(m.ai.pos.floor || 0) : 0;
         if (m.near) {
           if (active) for (const e of m.near.update(dt, p)) { bus.emit('monster:near', { id: m.def.id, type: e.type }); if (e.type === 'near') { ctx.sound && ctx.sound('stinger'); (ctx.fx || {}).spook && ctx.fx.spook(0.8); } if (e.type === 'gone') { const f = ctx.fx; f && f.blackout && f.blackout(0.5); } }
-          m.look.update(dt, { state: 'near', pos: m.near.pos, yaw: m.near.yaw, moving: m.near.state === 'walk' || m.near.state === 'approach', visible: m.near.visible, dist: Math.hypot(m.near.pos.x - p.x, m.near.pos.z - p.z), floorY: fy }, camera.position);
+          m.look.update(dt, { state: 'near', pos: m.near.pos, yaw: m.near.yaw, moving: m.near.state === 'walk' || m.near.state === 'approach' || m.near.state === 'away', visible: m.near.visible, dist: Math.hypot(m.near.pos.x - p.x, m.near.pos.z - p.z), floorY: fy }, camera.position);
           if (m.near.done) { m.near = null; m.look.root.visible = false; m.spawned = false; m.wait = m.def.nearRespawn; }   // after the scripted encounter it comes back (standard 1.7)
           continue;
         }
@@ -274,6 +274,8 @@ export function installMonsters(ctx) {
     chase(id) { const m = list.find((x) => x.def.id === id) || list[0]; if (!m) return false; m.spawned = true; m.active = true; if (!m.ai.active) place(m); m.ai.startChase(P(), true); for (const e of m.ai.events.splice(0)) onEvent(m, e); return true; },
     reset: resetAll,
     graceLeft,
+    // 1.47: the same grace after a long window the story opened (a talk, a tally, a hands-on game): the figure walked up while nobody could look round
+    grace(sec = 4) { graceUntil = Math.max(graceUntil, performance.now() + sec * 1000); },
     // the monster walks to a sound at pt (deguchi K4): not while it is right on top of you in a chase (ignoreWithin m), and it notices nobody on
     // the way for `block` s. Returns true when it goes. o: { id, block, ignoreWithin }
     lure(pt, o = {}) {

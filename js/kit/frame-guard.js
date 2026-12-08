@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/frame-guard.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/frame-guard.js — edit in game-kit and run tools/kit-sync.js */
 // Frame pacing guard for three.js games: find and remove hitches (カクつき).
 // No three.js import (renderer / scene are duck-typed), so the logic runs and is tested in Node.
 //  - FrameStats: frame times in a ring buffer, p50 / p95 / p99 / max, a log of hitches with what the frame did
@@ -322,8 +322,61 @@ export function prewarmReps(scene) {
   return unsafe ? null : [...reps.values()];
 }
 
+// 1.46.3: the clipping planes of a material, as its program counts them ('' = none, or the renderer does not clip by material)
+const clipKey = (renderer, x) => { if (!renderer.localClippingEnabled) return ""; const m = [].concat(x.material || []).find((q) => q && q.clippingPlanes && q.clippingPlanes.length); return m ? `${m.clippingPlanes.length}|${!!m.clipIntersection}` : ""; };
+// three's compile() takes the number of clipping planes from the last thing drawn, not from the material: one speck drawn with the same
+// planes (its own small program) puts that count there first. T: three (renderer.kitTHREE, set by game-core)
+function primeClip(renderer, camera, T, mat) {
+  const s = new T.Scene(), m = new T.MeshBasicMaterial({ clippingPlanes: mat ? mat.clippingPlanes : null, clipIntersection: !!(mat && mat.clipIntersection) });
+  const q = new T.Mesh(new T.PlaneGeometry(1e-4, 1e-4), m), rt = new T.WebGLRenderTarget(1, 1), rt0 = renderer.getRenderTarget();
+  q.frustumCulled = false; s.add(q);
+  try { renderer.setRenderTarget(rt); renderer.render(s, camera); } finally { renderer.setRenderTarget(rt0); rt.dispose(); q.geometry.dispose(); }
+}
+
+/** 1.46.2: wait until the GPU has finished what it was given (a fence polled once a frame: the page is never held). -> ms waited */
+export async function gpuIdle(renderer, limitMs = 15000) {
+  const t0 = now();
+  let gl = null;
+  try { gl = renderer.getContext && renderer.getContext(); } catch (e) { /* no GL */ }
+  if (!gl || !gl.fenceSync) return 0;
+  const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!f) return 0;
+  gl.flush();
+  while (now() - t0 < limitMs && !gl.isContextLost()) {
+    await nextFrame();
+    const s = gl.clientWaitSync(f, 0, 0);
+    if (s !== gl.TIMEOUT_EXPIRED) break;
+  }
+  gl.deleteSync(f);
+  return Math.round(now() - t0);
+}
+
+/** 1.46.2: what the game's own frame draws into. `draw` (the game's look.render) runs once with renderer.render tapped: nothing is drawn,
+ *  the target the scene goes to is noted, and the full-screen passes (a screen effect's quads) are handed to compileAsync where they stand.
+ *  -> { found, target (the scene's render target, null = the canvas), waits } */
+export function tapDraw(renderer, scene, draw) {
+  const r = { found: false, target: null, waits: [] };
+  const real = renderer.render, own = Object.prototype.hasOwnProperty.call(renderer, "render"), rt0 = renderer.getRenderTarget ? renderer.getRenderTarget() : null;
+  renderer.render = (s, c) => {
+    if (s === scene) { r.found = true; r.target = renderer.getRenderTarget(); return; }
+    if (renderer.compileAsync) try { r.waits.push(Promise.resolve(renderer.compileAsync(s, c)).catch(() => {})); } catch (e) { /* drawn at its first frame */ }
+  };
+  try { draw(); } catch (e) { /* a frame that cannot run yet: the canvas, as before */ }
+  finally { if (own) renderer.render = real; else delete renderer.render; if (renderer.setRenderTarget) renderer.setRenderTarget(rt0); }
+  return r;
+}
+
 export async function prewarm(renderer, scene, camera, o = {}) {
   const t0 = now();
+  // 1.46.2 (P79 on the fleet, 五人分の朝 10.7 s): play draws the scene into a screen effect's target (linear, no tone mapping), and the
+  // programs for it are not those for the canvas: warmed for the canvas, the first frame behind the title linked every program again, at
+  // once. With no o.target and none set by the caller, the game's own frame says where it draws (renderer.kitDraw, set by game-core)
+  let quads = null, frameDraw = null;
+  if (o.target === undefined && renderer.getRenderTarget) {
+    const held = renderer.getRenderTarget(), q = held ? null : typeof o.draw === "function" ? o.draw : renderer.kitDraw;
+    if (held) o = { ...o, target: held };
+    else if (q) { const d = tapDraw(renderer, scene, q); quads = d.waits; frameDraw = q; if (d.found) o = { ...o, target: d.target }; }
+  }
   const p0 = renderer.info && renderer.info.programs ? renderer.info.programs.length : 0;
   const extra = [].concat(o.extra || []).filter(Boolean);
   const holder = [];
@@ -341,7 +394,11 @@ export async function prewarm(renderer, scene, camera, o = {}) {
     if (reps && reps.length) {
       const waits = [];
       let t = now();
+      const T = o.THREE || renderer.kitTHREE, clips = T && renderer.localClippingEnabled ? reps.some((x) => clipKey(renderer, x)) : false;
+      if (clips) reps.sort((a, b) => (clipKey(renderer, a) < clipKey(renderer, b) ? -1 : 1));
+      let clip = null;
       for (const x of reps) {
+        if (clips) { const k = clipKey(renderer, x); if (k !== clip) { clip = k; try { primeClip(renderer, camera, T, k ? [].concat(x.material).find((q) => q && q.clippingPlanes && q.clippingPlanes.length) : null); } catch (e) { /* linked at its first draw */ } } }
         try { waits.push(onTarget(() => renderer.compileAsync(x, camera, scene))); } catch (e) { /* drawn below */ }
         if (now() - t > budget) (await nextFrame(), (t = now()));
       }
@@ -349,6 +406,7 @@ export async function prewarm(renderer, scene, camera, o = {}) {
     } else if (renderer.compileAsync) await onTarget(() => renderer.compileAsync(scene, camera));
     else if (renderer.compile) onTarget(() => renderer.compile(scene, camera));
   }
+  if (quads) await Promise.all(quads);
   if (o.progress) o.progress(0.5);
   let textures = 0, nBatches = 0;
   if (o.textures !== false && renderer.initTexture) {
@@ -357,7 +415,7 @@ export async function prewarm(renderer, scene, camera, o = {}) {
       if (tex.isRenderTargetTexture || (tex.image === undefined && !tex.isDataTexture)) continue;
       renderer.initTexture(tex);
       textures++;
-      if (now() - t > (o.budgetMs ?? 8)) (await nextFrame(), (t = now()));
+      if (now() - t > budget) (await gpuIdle(renderer, 3000), await nextFrame(), (t = now()));   // 1.46.3: the uploads so far are done before the next ones (a full queue held the page 1 s)
     }
   }
   // 1.34.0 o.only: draw only these roots (the bodies a block load just made), with every light of the scene (so the programs are the ones
@@ -383,6 +441,7 @@ export async function prewarm(renderer, scene, camera, o = {}) {
     // shadow maps are drawn once even when they normally update on demand
     const sm = renderer.shadowMap;
     if (sm && sm.enabled && sm.autoUpdate === false) sm.needsUpdate = true;
+    await gpuIdle(renderer, 3000);   // 1.46.3: the first shadow program is asked for with nothing queued before it
     const batches = !only && camera && camera.layers && o.chunkRender !== false ? prewarmBatches([scene], o.batchMeshes ?? 150) : [];
     nBatches = batches.length;
     if (batches.length > 1) {
@@ -399,7 +458,7 @@ export async function prewarm(renderer, scene, camera, o = {}) {
           for (const [x, deep] of batch) { if (deep) x.traverse((y) => { if (!y.layers.isEnabled(LAYER)) on.push(y); }); else if (!x.layers.isEnabled(LAYER)) on.push(x); }
           for (const x of on) x.layers.enable(LAYER);
           try { onTarget(() => renderer.render(scene, camera)); } finally { for (const x of on) x.layers.disable(LAYER); }
-          if (now() - t > budget) (await nextFrame(), (t = now()));
+          if (now() - t > budget) (await gpuIdle(renderer, 3000), await nextFrame(), (t = now()));
         }
       } finally { camera.layers.mask = mask; for (const x of lights) x.layers.disable(LAYER); }
     } else onTarget(() => renderer.render(scene, camera));
@@ -410,8 +469,12 @@ export async function prewarm(renderer, scene, camera, o = {}) {
   }
   if (only && camera && camera.layers) { camera.layers.mask = camMask; for (const x of layerOn) x.layers.disable(LAYER); }
   for (const x of holder) scene.remove(x);
+  // 1.46.2: one real frame of the game (its effect passes and their targets), then wait for the GPU: the programs linked but the driver still
+  // had the warm-up's draws queued, and the first 2 s of play ran at 5 fps with no long task on the page (五人分の朝)
+  if (frameDraw && !only && o.render !== false) { try { frameDraw(); } catch (e) { /* not yet */ } await nextFrame(); }
+  const gpuMs = o.render !== false ? await gpuIdle(renderer, o.gpuWaitMs ?? 15000) : 0;
   const p1 = renderer.info && renderer.info.programs ? renderer.info.programs.length : 0;
-  const r = { ms: Math.round(now() - t0), programs: p1 - p0, textures, batches: nBatches };
+  const r = { ms: Math.round(now() - t0), programs: p1 - p0, textures, batches: nBatches, gpuMs };
   if (o.onDone) o.onDone(r);
   return r;
 }

@@ -16,7 +16,7 @@
 // Without --script the page just runs for --duration seconds. Every frame belongs to the last p.mark().
 // The page can call window.__perf.mark('label') / window.__perf.note('chunk', ms) itself (frame-guard.js
 // does when it sees the probe), so game-side work such as chunk builds shows up in the hitch list.
-import { tempProfile, trackBrowser } from "./cdp.mjs";
+import { tempProfile, trackBrowser, endBrowser } from "./cdp.mjs";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -133,19 +133,6 @@ if (!has("--headed")) flags.push("--headless=new");
 if (has("--swiftshader")) flags.push("--use-angle=swiftshader", "--enable-unsafe-swiftshader");
 else if (process.platform === "win32") flags.push("--use-angle=d3d11");
 const proc = spawn(exe, [...flags, "about:blank"], { stdio: "ignore" }); trackBrowser(profileDir, proc);
-const cleanup = () => {
-  try {
-    proc.kill();
-  } catch {}
-  setTimeout(() => {
-    try {
-      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5 });
-    } catch {
-      /* the browser still holds a file: leave the temp profile */
-    }
-  }, 800);
-};
-process.on("exit", cleanup);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function devtoolsPort() {
@@ -260,7 +247,7 @@ const nowPage = await evaluate("performance.now()");
 const gpu = await evaluate(`(() => { try { const g = (window.__perf && window.__perf.renderers[0] ? window.__perf.renderers[0].getContext() : document.createElement('canvas').getContext('webgl2')); const x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (e) { return 'no webgl2'; } })()`).catch(() => "?");
 const { profile } = await send("Profiler.stop");
 ws.close();
-cleanup();
+await endBrowser(profileDir, proc);
 if (!data || !data.frames.length) {
   console.error("no frames recorded");
   process.exit(1);

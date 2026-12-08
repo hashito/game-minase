@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/sprite-stack-mesh.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/sprite-stack-mesh.js — edit in game-kit and run tools/kit-sync.js */
 // Sprite stacks as three.js meshes (docs/sprite-motions.md): the horizontal slices are read as a voxel volume and turned
 // into one mesh per frame (faces only where a voxel meets air, coplanar faces of one colour merged into rectangles, colour
 // per vertex). The model reads the same from every angle, also at eye level where stacked slice planes would vanish.
@@ -288,8 +288,18 @@ export async function loadBakedQuads(url, id) {
   catch (err) { console.warn('[sprite-stack] baked quads', id, err && err.message); return null; }
 }
 
-/** a frame set: { meta (the JSON), px (atlas pixels), url } */
+/** a frame set: { meta (the JSON), px (atlas pixels), url }. o.color + o.colors + o.colorId (the catalog id of one of its pictures): a colour
+ *  variant (StackColors, js/sprite-stack-colors.js) of the whole set */
 export async function loadFrameSet(THREE, jsonUrl, o = {}) {
+  const set = await readFrameSet(THREE, jsonUrl, o);
+  if (!o.color) return set;
+  needColors(o);
+  const id = o.colorId || set.meta.id;
+  if (set.px) set.px = { ...set.px, data: o.colors.pixels(set.px.data, id, o.color) };
+  if (set.quads) set.quads = new Map([...set.quads].map(([k, q]) => [k, o.colors.quads(q, id, o.color)]));
+  return set;
+}
+async function readFrameSet(THREE, jsonUrl, o) {
   const meta = await (await fetch(jsonUrl)).json();
   // 1.33.0: the baked quads when tools/bake-stacks.mjs made them (no picture to decode, no meshing); o.pixels: true also reads the atlas
   const quads = o.baked === false ? null : await loadBakedQuads(jsonUrl, meta.id);
@@ -453,9 +463,11 @@ export function hdLod(wasHd, dist, near = 4, band = 0.5) {
   return wasHd ? dist < near + band : dist < near - band;
 }
 
+const needColors = (o) => { if (!o.colors) throw new Error('a colour variant needs o.colors (await StackColors.load(...), sprite-stack-colors.js)'); };
 const urlOf = (file, base) => new URL(file, new URL(base, typeof location !== 'undefined' ? location.href : 'file:///')).href;
 
-/** the volumes of a catalog entry: { base, hd (null when the entry has none or o.hd === false) }. base: the catalog's directory URL */
+/** the volumes of a catalog entry: { base, hd (null when the entry has none or o.hd === false) }. base: the catalog's directory URL.
+ *  o.color + o.colors (StackColors, js/sprite-stack-colors.js): a colour variant of the part, base and HD alike; without them nothing changes */
 export async function loadStackVolumes(entry, base, o = {}) {
   const [w, d] = entry.sliceSize;
   const bpx = await loadPixels(urlOf(entry.files.slices.file, base));
@@ -465,11 +477,15 @@ export async function loadStackVolumes(entry, base, o = {}) {
     const pages = await Promise.all(h.files.slices.map((f) => loadPixels(urlOf(f.file, base))));
     out.hd = gridVolume(pages, h.sliceSize[0], h.sliceSize[1], h.sliceCount, h.grid.cols, h.grid.rowsPerPage);
   }
+  if (o.color) {
+    needColors(o);
+    out.base = o.colors.volume(out.base, entry.id, o.color); if (out.hd) out.hd = o.colors.volume(out.hd, entry.id, o.color);
+  }
   return out;
 }
 
 /** a prop from the library: { root, mesh, warm, res, update({ camera }), dispose() }.
- *  o: { hd (default true: use the HD tier when the entry has one), near (m, default 4), material, scale, camera } */
+ *  o: { hd (default true: use the HD tier when the entry has one), near (m, default 4), material, scale, camera, colors + color (variant) } */
 export async function createStackProp(THREE, entry, base, o = {}) {
   const vols = await loadStackVolumes(entry, base, o);
   const scale = o.scale || 1;

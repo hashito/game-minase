@@ -244,6 +244,7 @@ try {
     else if (mb > 400) Wn('P52', `the JS heap behind the title is ${mb} MB (over 400 MB; load the heavy parts by block, js/block-loader.js)`); }
   if (!(await G('g.state.started'))) await G(`(document.getElementById('start-btn').click(), 1)`);
   for (let i = 0; i < 40 && !(await G('g.state.started')); i++) { await G(`([...document.querySelectorAll('button')].filter((b) => b.offsetParent && /始める|はじめる|タップ|クリック|OK|わかった/.test(b.textContent)).slice(0, 1).forEach((b) => b.click()), 1)`); await sleep(300); }
+  await G('(g.roomCull && g.roomCull.off(), 1)');   // the audit reads every room from one place: draw them all (1.46.9, js/room-cull.js)
   await sleep(2000);
   for (let i = 0; i < 30 && (await G('g.blocked ? g.blocked() : false')); i++) { await G(`([...document.querySelectorAll('.wm-layer .btn.primary, .wm-layer button, [role=dialog] .btn.primary')].filter((b) => b.offsetParent).slice(0, 1).forEach((b) => b.click()), 1)`); await sleep(350); }
   const audit = await G(`(() => {

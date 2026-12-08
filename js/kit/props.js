@@ -1,4 +1,4 @@
-/* game-kit 10f26c2c: js/props.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 83bb597d: js/props.js — edit in game-kit and run tools/kit-sync.js */
 // Procedural props. The general helpers and the desk / locker / telephone / bin / cardboard box are
 // reused from みる風車 (game-miru-fusha, js/props.js); the office furniture below them (steel desk,
 // chairs, shelves, monitor, printer, vending machine, ...) was added for the police station.
@@ -248,14 +248,15 @@ export function trashBin(kind = 'office') {
   const g = new THREE.Group();
   if (kind === 'office') {
     const mesh = canvasTex(64, 64, (c, w, h) => {
-      c.fillStyle = '#4a4e50';
+      c.fillStyle = '#fff';
       c.fillRect(0, 0, w, h);
       c.fillStyle = '#000';
-      for (let y = 4; y < h; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < w; x += 8) c.fillRect(x, y, 4, 4);
+      for (let y = 2; y < h; y += 8) for (let x = ((y - 2) / 8) % 2 ? 4 : 0; x < w; x += 8) c.fillRect(x, y, 4, 4);
     });
     mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping;
     mesh.repeat.set(6, 3);
-    const steel = new THREE.MeshStandardMaterial({ map: mesh, alphaMap: mesh, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5, color: 0x9a9e9c });
+    // the holes: white steel on black (the grey steel itself was under alphaTest, so the whole basket was cut away and the paper floated)
+    const steel = new THREE.MeshStandardMaterial({ alphaMap: mesh, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.5, color: 0x6a7072 });
     add(g, new THREE.CylinderGeometry(0.15, 0.12, 0.3, 20, 1, true), steel, 0, 0.15, 0);
     add(g, new THREE.CylinderGeometry(0.12, 0.12, 0.01, 20), M(0x4a4e50, { metalness: 0.5 }), 0, 0.005, 0);
     add(g, new THREE.TorusGeometry(0.15, 0.008, 6, 24), pm('steel', 0x6a6e6c), 0, 0.3, 0, Math.PI / 2);
@@ -265,7 +266,7 @@ export function trashBin(kind = 'office') {
       const p = ball.attributes.position;
       for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (0.8 + ((k * 37) % 10) / 25), p.getY(k) * (0.8 + ((k * 53) % 10) / 25), p.getZ(k) * (0.8 + ((k * 71) % 10) / 25));
       ball.computeVertexNormals();
-      add(g, ball, paper[i % 3], Math.cos(i * 2.1) * 0.06, 0.12 + i * 0.03, Math.sin(i * 2.1) * 0.06, i, i * 0.7, 0);
+      add(g, ball, paper[i % 3], Math.cos(i * 2.1) * 0.06, 0.064 + i * 0.045, Math.sin(i * 2.1) * 0.06, i, i * 0.7, 0);
     }
     return g;
   }
@@ -796,7 +797,22 @@ export function extinguisher() {
   const red = M(0xb01818, { roughness: 0.35, metalness: 0.2 });
   add(g, new THREE.CylinderGeometry(0.08, 0.08, 0.5, 14), red, 0, 0.25, 0);
   add(g, new THREE.SphereGeometry(0.08, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), red, 0, 0.5, 0);
-  add(g, bb(0.03, 0.08, 0.1), pm('steel', 0x222222), 0, 0.6, 0.02);
+  const black = M(0x17181a, { roughness: 0.6 }), steel = M(0xb0b4b4, { metalness: 0.7, roughness: 0.35 });
+  add(g, new THREE.CylinderGeometry(0.022, 0.026, 0.05, 12), steel, 0, 0.595, 0);            // the neck, the two levers, the pin, the gauge
+  add(g, bb(0.024, 0.014, 0.12), black, 0, 0.612, 0.03, 0.12, 0, 0);
+  add(g, bb(0.024, 0.012, 0.13), black, 0, 0.637, 0.03, -0.14, 0, 0);
+  add(g, new THREE.TorusGeometry(0.014, 0.003, 6, 14), M(0xe0b020, { roughness: 0.4 }), 0.028, 0.622, 0.005, 0, Math.PI / 2, 0);
+  add(g, new THREE.CylinderGeometry(0.014, 0.014, 0.01, 14), M(0xf0f0ea), -0.026, 0.6, 0, 0, 0, Math.PI / 2);
+  add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.595, -0.02], [0.05, 0.6, -0.04], [0.088, 0.53, -0.02], [0.092, 0.36, 0], [0.09, 0.2, 0.01]].map((a) => new THREE.Vector3(...a))), 24, 0.008, 8), black);   // the hose and its horn
+  add(g, new THREE.CylinderGeometry(0.009, 0.018, 0.09, 12), black, 0.09, 0.16, 0.01);
+  add(g, new THREE.CylinderGeometry(0.083, 0.083, 0.03, 14), black, 0, 0.015, 0);
+  const tag = canvasTex(64, 64, (c, w, h) => {
+    c.fillStyle = '#ece8da'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#b01818'; c.fillRect(0, 0, w, 14);
+    [['#e8e8e8', 10], ['#e0b020', 26], ['#2f6fb0', 42]].forEach(([col, x]) => { c.fillStyle = '#333'; c.beginPath(); c.arc(x + 6, 27, 7, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x + 6, 27, 6, 0, 7); c.fill(); });
+    c.fillStyle = '#77736a'; for (let y = 40; y < 60; y += 6) c.fillRect(8, y, 48 - (y % 5) * 3, 2);
+  });
+  add(g, new THREE.CylinderGeometry(0.0808, 0.0808, 0.19, 14, 1, true, -0.85, 1.7), new THREE.MeshStandardMaterial({ map: tag, roughness: 0.6 }), 0, 0.31, 0);
   return g;
 }
 
