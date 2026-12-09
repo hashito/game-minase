@@ -84,7 +84,7 @@ export function installChimera(ext, G) {
     const ripple = 0.75 + 0.25 * Math.sin(T * 3.1) * Math.sin(T * 1.7 + 1);
     // just above the water (P3's surface is 0.42 m); the dot version's darker figure takes twice the light
     // 1.9.0: low and soft (she rose out of the tank as a white stick); over her back while she swims (the back is what you see)
-    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 2.0); }
+    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 0.9); }
     else { key.position.set(x - dx * 0.8, y0 + 0.3, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 1.2) * ripple; }
     if (H.rise > 0) glow.intensity *= 0.6;
   }

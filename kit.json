@@ -1,5 +1,5 @@
 {
-  "kit": "843bf1cf",
+  "kit": "64d6d0cc",
   "dest": "js/kit",
   "modules": [
     "game-core",
@@ -285,7 +285,7 @@
     "tools/scene-links.mjs": "a7c96d3e129b",
     "tools/check-copy.mjs": "2a54b9214aba",
     "tools/kit-features.cjs": "cf90ddf4adbd",
-    "js\\kit\\moments.js": "7d61385f6687",
+    "js\\kit\\moments.js": "83809c65ba60",
     "js\\kit\\mg-library.js": "18c7406f2386",
     "js\\kit\\mg-sound.js": "98f828dd9f47",
     "js\\kit\\mg-frame.js": "a8f9d0364b08",
