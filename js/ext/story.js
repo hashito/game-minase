@@ -247,10 +247,15 @@ export function installStory(ext, G) {
     // 1.9.0: seen from 2 m off: the window, a palm on it, a second, a third; then the words; the palms slide off the glass as she goes under
     const at = { x: -4, y: ctx.world.floorY(0) + 1.55, z: -81.8 };
     if (ctx.lookTo) ctx.lookTo(at, { sec: 1.2 });
+    // a closer look: the camera narrows on the round window while the palms come, the prompt and the cross hide; back after the words
+    const cam = ctx.camera, fov0 = cam.fov; let zt = 0, zoomOn = true; document.body.classList.add('mn-closeup');
+    const zoom = () => { zt = Math.min(1, zt + 0.03); cam.fov = fov0 + (38 - fov0) * (zoomOn ? zt : 1 - zt); cam.updateProjectionMatrix(); if (zoomOn || zt < 1) requestAnimationFrame(zoom); };
+    later(() => requestAnimationFrame(zoom), 900);
+    const unzoom = () => { zoomOn = false; zt = 0; document.body.classList.remove('mn-closeup'); requestAnimationFrame(() => { cam.fov = fov0; cam.updateProjectionMatrix(); }); };
     G.ghostStart('gate', G.gateS - 4, { speed: 1.6, onStop: () => {
       G.palms.forEach((p, i) => later(() => { p.on = 1; p.t = 0; noise('thud', at); if (i === 0) { ctx.sound('stinger'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.9); } if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); }, [0, 700, 1200][i]));
       later(() => { for (const p of G.palms) { p.on = 2; p.t = 0; } }, 3000);
-      later(async () => { await talk('gate', '二枚目の防水扉'); G.ghostFade(); }, 4600);
+      later(async () => { unzoom(); await talk('gate', '二枚目の防水扉'); G.ghostFade(); }, 4600);
     } });
   }
   // the valve lesson: she comes from the far end; a drained valve stops her (she never kills here)
