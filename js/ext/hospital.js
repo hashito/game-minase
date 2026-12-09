@@ -295,6 +295,13 @@ export function installHospital(ext, G) {
       G.wt[id] = { d, slab, wheels, open: d.isOpen ? 1 : 0, want: d.isOpen ? 1 : 0, spin: 0, w };
     };
     wtDoor('D_P1'); wtDoor('D_GATE');
+    // 1.9.0: three palms come against the glass of the second door, one after the other, and slide down as the water falls (story.js gateScene)
+    { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round';
+      g.beginPath(); g.ellipse(64, 84, 25, 28, 0, 0, 7); g.fill();
+      for (const [x0, y0, x1, y1, w] of [[46, 66, 33, 28, 12], [57, 60, 52, 12, 13], [70, 60, 75, 14, 13], [82, 68, 95, 34, 11], [42, 94, 15, 70, 14]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+      g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2; for (const [a, b, d, e] of [[44, 78, 84, 72], [46, 92, 82, 84], [60, 66, 54, 108]]) { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(64, b + 6, d, e); g.stroke(); }
+      const tx = new THREE.CanvasTexture(c); G.palms = [];
+      for (const [x, y, s, r] of [[-0.07, 1.58, 0.2, 0.2], [0.08, 1.62, 0.26, -0.3], [0.03, 1.46, 0.16, 0.7]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshStandardMaterial({ color: 0x56605a, map: tx, transparent: true, opacity: 0, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false })); o.position.set(x, y, 0.03); o.rotation.z = r; o.name = 'mn-palm'; G.wt.D_GATE.slab.add(o); G.palms.push({ o, y, on: 0, t: 0 }); } }
     G.spinWheel = (id, sec = 1.2) => { const D = G.wt[id]; if (D) D.spin = sec; };
     // 1.6.0 (4th play test #9 「防水扉は少しゆっくり開けしめ」): the slab slides over 3.4 s with the grind of steel on its track and a clank at the
     // end; the way is open (to you and to her) only once it is more than 60 % open
@@ -303,8 +310,8 @@ export function installHospital(ext, G) {
     G.doorSound = (D, want) => {
       const A = ctx.audio; if (!A || !A.ctx) return; const pos = { x: D.d.def.x, y: fy(D.d.def.a) + 1.0, z: D.d.def.z }, sec = want ? G.WT_SEC : G.WT_CLOSE;
       A.noise && A.noise('scrape', { pos, gain: 1.4 });
-      A.noiseBurst && A.noiseBurst({ dur: sec - 0.2, freq: want ? 150 : 110, q: 1.4, gain: want ? 0.55 : 0.75, type: 'lowpass', wet: 0.5, pos });   // the grind on the track
-      A.noiseBurst && A.noiseBurst({ at: 0.2, dur: sec - 0.6, freq: 900, q: 6, gain: 0.08, wet: 0.5, sweep: want ? 0.8 : 1.2, pos });   // the squeal of the rollers
+      A.noiseBurst && A.noiseBurst({ dur: sec - 0.2, freq: want ? 150 : 110, q: 1.4, gain: want ? 0.28 : 0.36, type: 'lowpass', wet: 0.5, pos, decay: false });   // the grind on the track
+      A.noiseBurst && A.noiseBurst({ at: 0.2, dur: sec - 0.6, freq: 900, q: 6, gain: 0.05, wet: 0.5, sweep: want ? 0.8 : 1.2, pos, decay: false });   // the squeal of the rollers
       A.noise && setTimeout(() => { A.noise('thud', { pos, gain: want ? 1.5 : 2.2 }); A.noise('rattle', { pos }); if (!want) { A.noise('thud', { pos, gain: 1.2 }); const c = ctx.camera.position; if (Math.hypot(c.x - pos.x, c.z - pos.z) < 8 && ctx.fx && ctx.fx.shake) ctx.fx.shake(0.25); } }, sec * 1000);
     };
 
@@ -397,7 +404,7 @@ export function installHospital(ext, G) {
       G.drain = new THREE.Group(); G.drain.position.set(9.0, fy('JIMU'), 11.6); grp.add(G.drain);
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.04, 20), M.steel); rim.position.y = 0.02; G.drain.add(rim);
       const gr = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), G.grateM || M.dark); gr.rotation.x = -Math.PI / 2; gr.position.y = 0.042; G.drain.add(gr);
-      G.drainWater = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), std(0x0a1110, { roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.92 })); G.drainWater.rotation.x = -Math.PI / 2; G.drainWater.position.y = 0.05; G.drainWater.visible = false; G.drain.add(G.drainWater);
+      G.drainWater = new THREE.Mesh(new THREE.CircleGeometry(0.31, 28), std(0x050808, { roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.95 })); G.drainWater.rotation.x = -Math.PI / 2; G.drainWater.position.y = 0.05; G.drainWater.visible = false; G.drain.add(G.drainWater);
       // 1.7.0 (5th play test #11 「抑えているシーンが緊迫感が欲しい」): what she holds down kicks back - G.drainKick lifts the grate and
       // sprays round it (story.js hold beats); binders and a box come off the filing cabinets (G.dropThing)
       G.drainGrate = gr; G.drainRim = rim; G.drainKick = 0;
@@ -410,7 +417,7 @@ export function installHospital(ext, G) {
       };
       G.drainHands = new THREE.Group(); G.drain.add(G.drainHands); G.drainHands.visible = false;
       // 1.9.0: one open hand, palm up, waits in the water for what is given back (it was five bare cylinders: a camp fire on the drain)
-      { const skin = std(0x6e756c, { roughness: 0.32, metalness: 0.05 }), nail = std(0x3c3a34, { roughness: 0.4 }), H = G.drainHands;
+      { const skin = std(0x363d38, { roughness: 0.32, metalness: 0.05 }), nail = std(0x3c3a34, { roughness: 0.4 }), H = G.drainHands;
         const part = (geo, mat, x, y, z, host) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); host.add(m); return m; };
         const wrist = new THREE.Group(); wrist.position.set(0, 0.2, 0); wrist.rotation.set(0.35, 0.5, 0.12); H.add(wrist); H.userData.wrist = wrist;
         part(new THREE.LatheGeometry([[0.044, -0.3], [0.041, -0.18], [0.033, -0.07], [0.028, 0], [0.03, 0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 14), skin, 0, 0, 0, wrist).scale.z = 0.8;
@@ -422,7 +429,10 @@ export function installHospital(ext, G) {
           const a = joint(palm, x, y, 0, -0.22 - k * 0.07, rz, L, 0.0082), b = joint(a, 0, L, 0, -0.42, 0, L * 0.66, 0.0076), c = joint(b, 0, L * 0.66, 0, -0.34, 0, L * 0.5, 0.0068);
           part(new THREE.BoxGeometry(0.009, 0.012, 0.002), nail, 0, L * 0.5 + 0.001, 0.0062, c); fs.push(a, b); });
         { const a = joint(palm, 0.04, 0.03, -0.006, -0.35, -0.95, 0.028, 0.0098), b = joint(a, 0, 0.028, 0, -0.2, 0.3, 0.022, 0.0086); part(new THREE.BoxGeometry(0.011, 0.013, 0.002), nail, 0, 0.022, 0.0075, b); fs.push(a); }
-        H.userData.f = fs.map((o) => [o, o.rotation.x]); }
+        H.userData.f = fs.map((o) => [o, o.rotation.x]);
+        // two more, deeper: only their fingers stand out of the water; rings go out from the wrist
+        for (const s of [-1, 1]) { const a = (s * Math.PI * 2) / 3, w2 = wrist.clone(true); w2.position.set(Math.sin(a) * 0.15, -0.045, Math.cos(a) * 0.15); w2.rotation.y = a + 0.5; w2.scale.setScalar(0.92); H.add(w2); }
+        const ring = H.userData.ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 32), new THREE.MeshBasicMaterial({ color: 0x8fa09a, transparent: true, opacity: 0, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.054; H.add(ring); }
       box('JIMU', 7.3, 9.07, 0.7, 0.5, 0.03, M.dark, 1.3, false); plane('JIMU', 7.3, 9.09, 0.62, 0.42, M.cream, 1.55);
       for (let i = 0; i < 5; i++) flat('JIMU', 7.0 + i * 0.5, 10.4 + (i % 2) * 0.6, 0.22, 0.3, M.papers[(i + 1) % 5], 0.01 + i * 0.001, i);
     }
@@ -597,7 +607,7 @@ export function installHospital(ext, G) {
     const foamM = new THREE.MeshBasicMaterial({ color: 0xb8c4bc, transparent: true, opacity: 0, depthWrite: false });
     const addPour = (P) => {
       P.t = 0; pours.push(P);
-      const A = ctx.audio; if (A && A.noiseBurst) { A.noiseBurst({ dur: P.sec, freq: P.big ? 420 : 900, q: 0.6, gain: P.big ? 0.7 : 0.35, type: 'lowpass', wet: 0.5, pos: P.at }); A.noiseBurst({ dur: P.sec, freq: 2400, q: 0.8, gain: P.big ? 0.12 : 0.08, wet: 0.5, pos: P.at }); }
+      const A = ctx.audio; if (A && A.noiseBurst) { A.noiseBurst({ dur: P.sec, freq: P.big ? 420 : 900, q: 0.6, gain: P.big ? 0.35 : 0.17, type: 'lowpass', wet: 0.5, pos: P.at, decay: false }); A.noiseBurst({ dur: P.sec, freq: 2400, q: 0.8, gain: P.big ? 0.06 : 0.04, wet: 0.5, pos: P.at, decay: false }); }
       return P;
     };
     G.pourOver = (doorId, into, sec = 6) => {
@@ -655,7 +665,7 @@ export function installHospital(ext, G) {
     ctx.systems.push({ id: 'mn-hospital', def: { update: (dt) => {
       t += dt;
       // the drips fall, the tap runs, the torch outside sways
-      if (G.drainGrate) { const k = G.drainKick = Math.max(0, G.drainKick - dt * 2.2); G.drainGrate.position.y = 0.042 + k * 0.09 * (0.6 + Math.abs(Math.sin(t * 50))); G.drainGrate.rotation.y = k * Math.sin(t * 40) * 0.2; G.drainRim.rotation.z = k * Math.sin(t * 33) * 0.05; if (G.drainWater.visible) G.drainWater.scale.setScalar(1 + k * 0.6); }
+      if (G.drainGrate) { G.drainGrate.visible = !G.drainHands.visible; const k = G.drainKick = Math.max(0, G.drainKick - dt * 2.2); G.drainGrate.position.y = 0.042 + k * 0.09 * (0.6 + Math.abs(Math.sin(t * 50))); G.drainGrate.rotation.y = k * Math.sin(t * 40) * 0.2; G.drainRim.rotation.z = k * Math.sin(t * 33) * 0.05; if (G.drainWater.visible) G.drainWater.scale.setScalar(1 + k * 0.6); }
       for (const d of G.drops || []) { if (d.landed) continue; d.vy -= 9.8 * dt; d.m.position.y += d.vy * dt; d.m.position.x += d.vx * dt; d.vx *= 0.98; d.m.rotation.z -= d.rx * dt; const f = fy('JIMU') + 0.04; if (d.m.position.y < f) { d.m.position.y = f; d.landed = true; d.m.rotation.z = Math.round(d.m.rotation.z / (Math.PI / 2)) * (Math.PI / 2); ctx.audio && ctx.audio.noise && ctx.audio.noise('thud', { pos: { x: d.m.position.x, y: f, z: d.m.position.z }, gain: 0.9 }); } }
       dv.forEach((d, i) => { d.t = (d.t + dt * 0.9) % 1; dp[i * 3] = d.x; dp[i * 3 + 1] = d.y0 + (d.y1 - d.y0) * d.t * d.t; dp[i * 3 + 2] = d.z; });
       dg.attributes.position.needsUpdate = true;
@@ -686,6 +696,7 @@ export function installHospital(ext, G) {
       // 1.6.0 (#1): over a sill the eye rises with the step (and goes down again on the other side)
       if (ctx.fp && ctx.floor === 0) { const c = ctx.camera.position, want = G.sillLiftAt(c.x, c.z); G.sillY += (want - G.sillY) * Math.min(1, dt * 9); if (Math.abs(G.sillY) > 0.002 || G.sillSet) { ctx.fp.yOff = Math.abs(G.sillY) > 0.002 ? G.sillY : 0; G.sillSet = Math.abs(G.sillY) > 0.002; } }
       if (M.water.normalMap) { M.water.normalMap.offset.x = t * 0.03; M.water.normalMap.offset.y = Math.sin(t * 0.4) * 0.05; }
+      for (const p of G.palms) if (p.on) { p.t += dt; if (p.on === 1) p.o.material.opacity = Math.min(0.9, p.t * 9); else { const k = Math.min(1, p.t / 1.5); p.o.position.y = p.y - 0.3 * k * k; p.o.material.opacity = 0.9 * (1 - k); if (k >= 1) { p.on = 0; p.o.position.y = p.y; } } }
       wakes(dt); G.flowStep(dt);
       M.torch.opacity = G.kurokiThere === false ? 0 : 0.5 + Math.sin(t * 1.3) * 0.12 + Math.sin(t * 4.1) * 0.06;
       // the watertight doors slide; their wheels spin while worked
@@ -703,7 +714,7 @@ export function installHospital(ext, G) {
       if (G.genOn) { G.genFly.rotation.x += dt * 18; G.gaugeNeedle.rotation.z = -0.4 + Math.sin(t * 0.3) * 0.05; } else G.gaugeNeedle.rotation.z = 0.9 + Math.sin(t * 7) * 0.04;
       if (G.hearseOpen != null) for (const L of G.hearse) L.hold.rotation.y = L.s * -G.hearseOpen * 1.3;
       if (G.hina && G.hina.root.visible) { if (G.hinaFloor === ctx.floor && ctx.camera.position.distanceTo(G.hina.root.position) < 7) G.hina.lookAt(ctx.camera.position); else G.hina.lookAt(null); G.hina.update(dt); }
-      if (G.drainHands.visible) { const u = G.drainHands.userData; u.wrist.position.y = 0.2 + Math.sin(t * 0.7) * 0.012; u.f.forEach(([o, x], i) => { o.rotation.x = x - 0.16 * (0.5 + 0.5 * Math.sin(t * 0.9 - i * 0.35)); }); }
+      if (G.drainHands.visible) { const u = G.drainHands.userData, rk = (t % 2) / 2; u.ring.scale.setScalar(0.05 + 0.17 * rk); u.ring.material.opacity = 0.4 * (1 - rk); u.wrist.position.y = 0.2 + Math.sin(t * 0.7) * 0.012; u.f.forEach(([o, x], i) => { o.rotation.x = x - 0.16 * (0.5 + 0.5 * Math.sin(t * 0.9 - i * 0.35)); }); }
     } }, inst: null });
   });
 }

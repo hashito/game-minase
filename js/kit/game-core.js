@@ -1,4 +1,4 @@
-/* game-kit 83bb597d: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 3b6c308a: js/game-core.js — edit in game-kit and run tools/kit-sync.js */
 // The standard bootstrap of a 3D first-person game (docs/standard-3d.md). Wires the standard modules from DATA (game.json + data/*.json):
 //   runtime base  render-presets (renderer, lights, fog, post, quality tiers; the preset may be a name or { base, ...overrides }),
 //                 frame-guard (?perf overlay, dynamic resolution, job queue), controller (walk / look / touch),
@@ -728,7 +728,7 @@ export function createGame(cfg) {
   ctx.nextTask = () => { const ok = (x) => x.steps && x.steps.length && !runningTasks.has(x.id) && ctx.canStart(x) === true; return tasks.find((x) => ok(x) && !x.optional) || tasks.find(ok) || null; };
   const mapPins = () => {
     const nextOn = !(manifest.mapView && manifest.mapView.next === false), nx = nextOn ? ctx.nextTask() : null;
-    const out = tasks.filter((t) => t.station && ctx.canStart(t) === true).map((t) => ({ id: t.id, room: t.room, ...stationPos(t.station), label: nx && nx.id === t.id ? `次：${t.title}` : t.title, kind: 'task', next: !!(nx && nx.id === t.id) }));
+    const out = tasks.filter((t) => t.station && ctx.canStart(t) === true).map((t) => ({ id: t.id, room: t.room, ...stationPos(t.station), label: nx && nx.id === t.id ? `次：${roomName(t.room) || t.title}` : t.title, kind: 'task', next: !!(nx && nx.id === t.id) }));
     if (!nextOn) return out;
     for (const t of tasks) {
       if (!t.needItems || state.tasks.includes(t.id) || ctx.levelIndex(t.stage) > prog.index || !(t.needs || []).every((n) => state.tasks.includes(n))) continue;
@@ -748,7 +748,7 @@ export function createGame(cfg) {
     };
     return mapDef.state ? { ...base, ...mapDef.state(ctx, base) } : base;
   };
-  tm.registerTab({ id: 'map', label: mapDef.label || '地図', icon: 'map', render: (el) => { el.innerHTML = ''; if (mapView) { el.appendChild(mapView.el); mapView.reset(); return; } mapView = createMapSvg({ plan: mapDef.plan ? mapDef.plan(ctx) : plan, container: el, getState: mapState, ...(mapDef.photo ? { photo: (id) => mapDef.photo(id, ctx) } : {}), ...(mapDef.names ? { names: mapDef.names } : {}), ...(mapDef.floorNames ? { floorNames: mapDef.floorNames } : {}), autoFit: !manifest.mapView && mapDef.autoFit !== false, calm: settings.calm }); }, onShow: () => { if (mapView) { mapView.update(); focusMap(); } } });
+  tm.registerTab({ id: 'map', label: mapDef.label || '地図', icon: 'map', render: (el) => { el.innerHTML = ''; if (mapView) { el.appendChild(mapView.el); mapView.reset(); return; } mapView = createMapSvg({ plan: mapDef.plan ? mapDef.plan(ctx) : plan, container: el, getState: mapState, ...(mapDef.photo ? { photo: (id) => mapDef.photo(id, ctx) } : {}), ...(mapDef.names ? { names: mapDef.names } : {}), ...(mapDef.floorNames || plan.floorNames ? { floorNames: mapDef.floorNames || plan.floorNames } : {}), autoFit: !manifest.mapView && mapDef.autoFit !== false, calm: settings.calm }); }, onShow: () => { if (mapView) { mapView.update(); focusMap(); } } });
   // game.json "mapView" (standard 1.13, 五人分の朝: 「小さすぎて」): { "follow": true, "zoom": 2.4, "guide": "text", "revealAll": true, "minHeight": "min(40vh, 340px)" };
   // bus "map:open" and "map:close" { seconds } tell a game how long the map was looked at (a task "look at the map" done on a real look)
   const focusMap = () => setTimeout(() => {
@@ -816,7 +816,8 @@ export function createGame(cfg) {
   function refreshGuide() {
     const ok = (x) => x.steps && x.steps.length && !runningTasks.has(x.id) && ctx.canStart(x) === true;   // a required task first: an optional one (shiogaeri's 量水標) only when nothing required has steps
     const t = tasks.find((x) => ok(x) && !x.optional) || tasks.find(ok) || null;
-    if ((t && guideTask && t.id === guideTask.id) || (!t && !guideTask)) return;
+    if (t && guideTask && t.id === guideTask.id) { stepByRoom(t); return; }
+    if (!t && !guideTask) return;
     if (guide) { guide.destroy(); guide = null; }
     guideTask = t;
     if (!t) return;
@@ -829,6 +830,13 @@ export function createGame(cfg) {
         done: s.done === 'room' ? () => state.room === stepRoom(s, t) || (s.past || []).includes(state.room) : s.done === 'look' ? () => !!ctx.target && `${ctx.target.kind}:${ctx.target.id}` === s.emphasis : s.done === 'item' ? () => state.inv.includes(String(s.emphasis || '').replace(/^item:/, '')) : s.done === 'task' ? () => state.tasks.includes(t.id) : undefined,
       })),
     });
+  }
+  // 1.48.0 tasks.json steps[].byRoom: { ROOM: 'text' } - two ways to the same place: the step says what to do on the way you took (minase: the chase)
+  function stepByRoom(t) {
+    if (!guide || !t.steps.some((s) => s.byRoom)) return;
+    let ch = false;
+    t.steps.forEach((s, i) => { if (!s.byRoom || !guide.steps[i]) return; const v = kt(s.byRoom[state.room] || s.text); if (guide.steps[i].title !== v) { guide.steps[i].title = v; ch = true; } });
+    if (ch) guide.render();
   }
   ctx.refreshGuide = refreshGuide;
   for (const ev of ['game:start', 'task:start', 'task:abort', 'task:done', 'stage:up', 'door:open', 'item:pickup', 'item:given', 'player:room', 'player:respawn']) bus.on(ev, () => setTimeout(refreshGuide, 0));
@@ -959,7 +967,7 @@ export function createGame(cfg) {
     dying = true;
     const D = { ...(manifest.deaths.default || {}), ...(manifest.deaths[reason] || {}) };
     bus.emit('player:dead', { reason });
-    try { await ctx.hold(() => cfg.mods.moments.showDeath(ctx, D.text || 'つかまりました。', D.sub || '最後の場所から、やり直します。', D)); ctx.respawn(); } finally { dying = false; }
+    try { await ctx.hold(() => cfg.mods.moments.showDeath(ctx, kt(D.text || 'つかまりました。'), kt(D.sub || '最後の場所から、やり直します。'), D)); ctx.respawn(); } finally { dying = false; }
     safe(() => fp.lock());
   };
   ctx.teleport = (target) => { // debug and tests: a room id or { x, z, yaw, floor }

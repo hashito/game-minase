@@ -16,7 +16,7 @@ export const mats = () => {
   M.seam = new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.8 });
   M.stitch = new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 0.7 });
   M.glass = new THREE.MeshStandardMaterial({ color: 0xd8e4c8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
-  M.formalin = new THREE.MeshStandardMaterial({ color: 0xc9b23a, roughness: 0.3, emissive: 0x6a5a10, emissiveIntensity: 1.4, transparent: true, opacity: 0.85 });
+  M.formalin = new THREE.MeshStandardMaterial({ color: 0x5a4a18, roughness: 0.3, emissive: 0x6a5a10, emissiveIntensity: 0.3, transparent: true, opacity: 0.85 });
   M.hose = new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.55 });
   M.mist = new THREE.SpriteMaterial({ map: mistTexture(), color: 0x6b7a72, transparent: true, opacity: 0.25, depthWrite: false });
   return M;
@@ -106,7 +106,7 @@ export function buildChimera() {
   const strands = [];
   for (let i = 0; i < 26; i++) {
     const g = new THREE.Group(), a = (i / 26) * Math.PI * 2, front = Math.cos(a) > 0.2, ox = Math.sin(a) * 0.11, oz = Math.cos(a) * 0.1, L = 0.7 + ((i * 7) % 5) * 0.12;
-    if (Math.cos(a) > 0.8 && i % 3) continue;   // a parting over the face: a few strands, not a curtain
+    if (Math.cos(a) > 0.8 && a > Math.PI && i % 3) continue;   // 1.9.0: wet hair over one half of the face: one eye, half the mouth
     g.position.set(ox, 0.06, oz); head.add(g);
     const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6; pts.push([Math.sin(t * 4 + i) * 0.03 * t + ox * 0.25 * t, -L * t, (front ? 0.06 : -0.02) * t + Math.cos(t * 3 + i) * 0.02 * t]); }
     tube(pts, 0.006 + (i % 3) * 0.002, w.wetHair, g, 10); strands.push(g);

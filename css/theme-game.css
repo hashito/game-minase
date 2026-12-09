@@ -17,3 +17,7 @@
 /* the speaker of a thought-band line (js/ext/hina.js, story.js: <span class="who">) set apart from the line */
 #say .who { color: var(--gf-accent, #9fc4b0); margin-right: 0.7em; font-weight: 600; }
 #say .who::after { content: "\FF5C"; margin-left: 0.5em; opacity: 0.5; font-weight: 400; }
+
+/* 1.9.0: words on the pale windows in the dark teal (the green of the buttons was 1.8 : 1 on them) */
+.wm-title, .gf-talk-who, .tk-who, .tm-tab.on, .ga-em, .ga-wait-left, #say .who { color: #1d5f66; }
+#t-right #prompt { white-space: normal; text-align: right; }   /* 1.9.0: two lines before the words are cut */

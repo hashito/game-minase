@@ -123,7 +123,7 @@ export function installWater(ext, G) {
   }
   G.setPost = (id, on, burn = 0) => {
     const P = posts.get(id); if (!P) return;
-    P.on = on; P.burn = burn; P.band.visible = on; P.band.scale.set(1, 1, 1); P.fill = on && burn === 0 && !G.restoring ? 0 : 1;
+    P.on = on; P.burn = burn; P.warn = 0; P.told = burn > 0; P.band.visible = on; P.band.scale.set(1, 1, 1); P.fill = on && burn === 0 && !G.restoring ? 0 : 1;
     { const r = ctx.world.roomAt(P.def.x, P.def.z), lv = r != null ? G.waterAt && G.waterAt[r] : null; P.band.position.y = P.fy + Math.max(0.02, (lv || 0) + 0.012); }
     G.postsOn[id] = on; G.showValve();
   };
@@ -191,6 +191,10 @@ export function installWater(ext, G) {
       const life = (P.def.id === 'K_LESSON' ? 8 : ctx.calm ? 18 : 12) * slow;
       P.burn = Math.min(1, P.burn + dt / (P.press ? life : life * 5));
       P.fill = Math.min(1, P.fill + dt / 1.6);   // the water runs off from the grate outward
+      // 1.9.0: the ear reads the water too: dry (a thud in the pipe), coming back (one, two, three gulps), back
+      { const A = ctx.audio, at = { x: P.def.x, y: P.fy + 0.1, z: P.def.z }, w = P.burn > 0.84 ? 3 : P.burn > 0.7 ? 2 : P.burn > 0.5 ? 1 : 0;
+        if (!P.told && P.fill > (P.def.gap ? 0.5 : 0.98)) { P.told = true; A && A.noise && A.noise('thud', { pos: at, gain: 0.5 }); }
+        if (w > (P.warn || 0)) { P.warn = w; if (A && A.ctx) for (let i = 0; i < w; i++) A.noiseBurst({ at: i * 0.22, dur: 0.35, freq: 220, q: 4, sweep: 3, gain: 0.3 + 0.1 * w, pos: at }); } }
       const k = Math.min(1 - P.burn, P.fill);
       if (P.def.gap) { P.mat.opacity = 0.97 * Math.min(1, k * 2.2); P.way.opacity = Math.min(1, k * 2.2); P.swirl.material.opacity = P.fill < 1 ? 0.7 * (1 - P.fill) : 0; P.swirl.rotation.z -= dt * 7; }
       else {
@@ -199,9 +203,9 @@ export function installWater(ext, G) {
       // pale and dry while it holds; it darkens back to wet as the water seeps in
       P.mat.color.setRGB(0.2 + 0.42 * k, 0.21 + 0.41 * k, 0.19 + 0.36 * k); P.mat.roughness = 0.35 + 0.62 * k;
       }
-      if (P.burn >= 1) {
+      if (P.burn >= (P.def.gap ? 0.94 : 1)) {
         G.setPost(P.def.id, false); P.press = false;
-        ctx.sound('noise', 'splash');
+        ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: P.def.x, y: P.fy + 0.1, z: P.def.z }, n: 3, gain: 1.5 });
         ext.emit('minase:refill', { id: P.def.id }); ctx.save();
       }
     }

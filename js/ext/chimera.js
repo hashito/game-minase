@@ -58,7 +58,7 @@ export function installChimera(ext, G) {
     if (G.mouthShut && G.mouthShut()) { const s = G.mouthS; if (s > from - 0.05 && s < to + 1) out.push({ s: s - DOOR_GAP, door: true }); }
     // 1.5.0 (3rd play test #9 「キメラが扉を貫通」): every other shut door on her way stops her too; in the chase she bangs on it and
     // forces it open after a while (story doors D_P1 / D_GATE above have their own rule)
-    for (const R of routeDoors) if (!R.d.isOpen && R.s > from - 0.05 && R.s < to + 0.6) out.push({ s: R.s - DOOR_GAP, shut: R });
+    for (const R of routeDoors) if (!R.d.isOpen && R.s > from - 0.05 && R.s < to) out.push({ s: R.s - DOOR_GAP, shut: R });
     return out.sort((a, b) => a.s - b.s);
   }
   /** for dir -1 (she comes from ahead): the dry bands between the player and her, nearest to her first */
@@ -79,7 +79,8 @@ export function installChimera(ext, G) {
     if (!(k > 0) || x == null) { glow.intensity = 0; key.intensity = 0; return; }
     const cam = ctx.camera.position, y0 = ctx.world.floorY(0);
     let dx = x - cam.x, dz = z - cam.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    glow.position.set(x + dx * 1.1, y0 + 2.0, z + dz * 1.1); glow.intensity = k * 9;
+    // 1.9.0: 9 -> 5 (her head and shoulders were white), and low over the water while she swims (the back reads, not the far wall)
+    const low = H.swim && H.swim.up < 0.5; glow.position.set(x + dx * 1.1, low ? ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.5 : y0 + 2.0, z + dz * 1.1); glow.intensity = k * (ctx.pixelStyle ? 9 : 5);
     const ripple = 0.75 + 0.25 * Math.sin(T * 3.1) * Math.sin(T * 1.7 + 1);
     // just above the water (P3's surface is 0.42 m); the dot version's darker figure takes twice the light
     key.position.set(x - dx * 0.8, y0 + 0.55, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 3.4) * ripple;
@@ -132,7 +133,7 @@ export function installChimera(ext, G) {
   // 1.7.0 (5th play test #8 「止水弁にハマると少しずつ下に消えていく感じが良い」): caught by a valve she goes under step by step over
   // SINK s - six jerks down, the arms clawing up, the light going with her - not in one drop
   const SINK = 3.2;
-  function sinkFor(sec, back) { H.fade = 0; H.sinkAnim = SINK; H.sunk = sec + SINK; H.back = back; for (const P of G.posts.values()) P.press = false; ctx.sound('noise', 'splash'); }
+  function sinkFor(sec, back) { if (G.routeKind === 'short') { const cs = project(4.6, -51.6).s, me = project(ctx.camera.position.x, ctx.camera.position.z).s; if (back < cs && me > cs) back = cs; } H.fade = 0; H.sinkAnim = SINK; H.sunk = sec + SINK; H.back = back; for (const P of G.posts.values()) P.press = false; ctx.sound('noise', 'splash'); }
   // 1.7.0 (#8 「止水弁が切れると下に消えていく感じは良くない」): when the water of the valve comes back in the lesson she is free - she
   // bursts up, lurches at you, and wades back into the dark (out of the frame), not down through the floor
   G.ghostRetreat = () => { if (H.mode === 'off' || H.dive > 0) return; H.retreat = 0.0001; H.rise = 0.9; H.pressing = false; ctx.sound('noise', 'splash'); ctx.sound('stinger'); };
@@ -256,7 +257,7 @@ export function installChimera(ext, G) {
         if (bl.length && bl[0].shut && H.s >= bl[0].s - 0.55) {
           const R = bl[0].shut; H.bang = (H.bang || 0) + dt; H.knock = (H.knock || 0) - dt;
           if (H.knock <= 0) { H.knock = 0.55; ctx.sound('noise', 'knock', { pos: { x: R.x, y: 1.3, z: R.z }, n: 1 }); ext.emit('minase:door-bang', { id: R.d.def.id }); }
-          if (chase && H.bang > 2.6) { H.bang = 0; R.d.open(); ctx.sound('noise', 'thud'); ctx.sound('creak'); ext.emit('minase:door-forced', { id: R.d.def.id }); }
+          if (chase && H.bang > 2.6) { H.bang = 0; if (R.d.open()) { ctx.sound('noise', 'thud'); ctx.sound('creak'); ext.emit('minase:door-forced', { id: R.d.def.id }); } }
         } else H.bang = 0;
         // 1.5.0 (#18 「ダッシュで簡単に逃げられる」): in P3 she goes under and comes up ahead of you, once per run back; the water ahead
         // splashes 2 s before (the warning), and the next valve lies between you and her (the answer)
@@ -321,7 +322,7 @@ export function installChimera(ext, G) {
     if (vis && near < 16) {
       const k = Math.max(0, Math.min(1, 1 - near / 16));
       const prev = ctx.fxState || {};
-      ctx.fxState = { ...prev, danger: Math.max(prev.danger || 0, Math.min(1, k * (H.mode === 'chase' ? 0.65 : 0.45) + (H.flare || 0) * 0.35)), mist: Math.max(prev.mist || 0, k * 0.3) };
+      ctx.fxState = { ...prev, danger: Math.max(prev.danger || 0, Math.min(1, k * (H.mode === 'chase' ? 0.65 : 0.45) + (H.flare || 0) * 0.35)), mist: Math.max(prev.mist || 0, k * 0.3), pos: { x: p.x, y: 0.5, z: p.z } };
     }
     // the emergency lights she passes go out (the way back gets darker behind you)
     if (H.mode === 'chase') for (const [id, e] of Object.entries(G.lampEntry || {})) if (e.i > 0 && G.lampS && Math.abs(G.lampS[id] - H.s) < 1.0) { G.lampOut(id); }
@@ -341,7 +342,9 @@ export function installChimera(ext, G) {
   // She swims beside the walkway, a long back just under the surface, at your pace. The walkway is out of the water: she cannot reach you
   // there. A drained chamber she cannot cross: she stands up at its weir and presses (the water seeps back faster). What ends it is the water:
   // it rises from the moment you are on the walkway (story.js), and once it stands over the grating she comes up onto it.
-  const SWIM = { x: 6.9, speed: 2.8, first: 1.6 };
+  // she keeps 3.2 m ahead of the way you look (beside you she was out of the picture), and closes to 1.5 m when you stand still
+  const SWIM = { x: 6.5, speed: 4.0, held: 2.8, first: 1.6, ahead: 3.2, close: 1.5 };
+  const view = new THREE.Vector3();
   function swimIn(cam) {
     H.swim = { x: SWIM.x, z: cam.z < -63 ? TANK.z0 + 0.9 : TANK.z1 - 0.9, yaw: 0, up: 0, t: -SWIM.first, still: 0, last: [cam.x, cam.z], slap: 0 };
     H.sunk = 0; H.sinkAnim = 0; H.dive = 0; H.diveThen = null; H.dir = 1; H.wait = 0; H.rise = 0; H.pressing = false; H.hiddenT = 0; H.aheadDone = true;
@@ -359,6 +362,7 @@ export function installChimera(ext, G) {
     for (const [i, a] of fig.arms.entries()) { const want = k > 0.5 ? -1.5 + Math.sin(T * 5 + i * 1.7) * 0.35 : -2.4 + Math.sin(T * 3.2 + i * Math.PI) * 0.7; a.rotation.x += (want - a.rotation.x) * Math.min(1, dt * 5); }
     for (const m of fig.mist) m.material.opacity = 0.25 * k;
     lit(0.55 + 0.45 * k, S.x, S.z);
+    S.snd = (S.snd || 0) - dt; if (S.snd <= 0 && k < 0.5) { S.snd = 0.85; ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: S.x, y: wy, z: S.z }, n: 1, gain: 0.6 }); }   // you hear where she swims
     S.wake = (S.wake || 0) - dt; if (S.wake <= 0 && G.wake) { S.wake = 0.28; G.wake(S.x + (Math.random() - 0.5) * 0.5, wy, S.z + (Math.random() - 0.5) * 0.5, true); }
   }
   function swimStep(dt, cam, ps) {
@@ -369,7 +373,8 @@ export function installChimera(ext, G) {
     const over = wy - ctx.world.floorY(0) >= TANK.over;
     const branch = cam.x < TANK.x - TANK.half - 0.1;
     // where she wants to be: beside you, east of the walkway; west of it, below the branch, when you are out on it
-    let tx = branch ? 3.2 : SWIM.x - (S.up > 0.3 ? 0.8 : 0), tz = branch ? TANK.islandZ + 1.75 : cam.z - 0.4;
+    let tx = branch ? 3.2 : SWIM.x - (S.up > 0.3 ? 0.8 : 0), tz = branch ? TANK.islandZ + 1.75 : cam.z + (S.still > 1.2 ? SWIM.close : SWIM.ahead) * (S.way = Math.abs(ctx.camera.getWorldDirection(view).z) > 0.25 ? Math.sign(view.z) : S.way || 1);
+    if (!branch) tz = Math.max(TANK.z0 + 0.9, Math.min(TANK.z1 - 0.9, tz));
     if (over) { tx = cam.x; tz = cam.z; }
     let held = null;
     for (const P of [A, B]) if (P.on && G.gapDry(P)) {
@@ -377,7 +382,7 @@ export function installChimera(ext, G) {
       if (S.z <= P.def.z && tz > lo) { tz = lo; held = P; } else if (S.z > P.def.z && tz < hi) { tz = hi; held = P; }
     }
     if (held && Math.abs(S.z - tz) < 0.5) tx = cam.x > TANK.x ? 6.0 : 5.9;   // at the weir, as near the walkway as the water lets her
-    const dx = tx - S.x, dz = tz - S.z, d = Math.hypot(dx, dz), v = Math.min(d, SWIM.speed * (ctx.calm ? 0.85 : 1) * dt);
+    const dx = tx - S.x, dz = tz - S.z, d = Math.hypot(dx, dz), v = Math.min(d, (over || held ? SWIM.held : SWIM.speed) * (ctx.calm ? 0.85 : 1) * dt);
     if (d > 0.02) { S.x += (dx / d) * v; S.z += (dz / d) * v; }
     const near = Math.hypot(cam.x - S.x, cam.z - S.z), face = near < 4 || d < 0.6 ? Math.atan2(cam.x - S.x, cam.z - S.z) : Math.atan2(dx, dz);
     let dy = face - S.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); S.yaw += dy * Math.min(1, dt * 3);
@@ -391,7 +396,7 @@ export function installChimera(ext, G) {
     if (up) { S.slap -= dt; if (S.slap <= 0) { S.slap = press ? 1.5 : 1.1; H.flare = 0.6; if (ctx.audio && ctx.audio.noise) { ctx.audio.noise('knock', { pos: { x: S.x - 0.6, y: 1.0, z: S.z }, n: 2, gap: 0.12, gain: 1.6 }); ctx.audio.noise('splash', { pos: { x: S.x, y: 0.5, z: S.z }, n: 2, gain: 1.1 }); } if (near < 3 && ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); } }
     if (H.flare > 0) H.flare = Math.max(0, H.flare - dt * 1.6);
     const k = Math.max(0, Math.min(1, 1 - near / 9)), prev = ctx.fxState || {};
-    ctx.fxState = { ...prev, danger: Math.max(prev.danger || 0, k * 0.6 + (H.flare || 0) * 0.3), mist: Math.max(prev.mist || 0, k * 0.3) };
+    ctx.fxState = { ...prev, danger: Math.max(prev.danger || 0, k * 0.6 + (H.flare || 0) * 0.3), mist: Math.max(prev.mist || 0, k * 0.3), pos: { x: S.x, y: 0.5, z: S.z } };
     H.s = Math.max(0, Math.min(ps - 1.5, project(4.6, S.z).s));
     if (over && near < 1.25 && H.onCatch) { const f = H.onCatch; f(); }
   }
@@ -444,7 +449,7 @@ export function installChimera(ext, G) {
   G.syncRoute = () => {
     if (ctx.floor !== 0) return;
     const c = ctx.camera.position, r = ctx.world.roomAt(c.x, c.z);
-    if (SHORT.has(r)) G.setRoute('short'); else if (LONG.has(r) || (r === 'P2' && c.x < 1.4) || (r === 'P4B' && c.x < 3.2)) G.setRoute('long');
+    if (SHORT.has(r)) G.setRoute('short'); else if (LONG.has(r) || (r === 'P2' && c.x < 1.4) || (r === 'P4B' && c.x < 3.2) || ((r === 'P4B' || r === 'P5') && !ctx.state.tasks.includes('T_JAR'))) G.setRoute('long');
   };
   // ---- 1.5.0 (#18): she comes up ahead of you ----
   function goAhead(ps) {
@@ -493,7 +498,7 @@ export function installChimera(ext, G) {
     let d = face - along; d = Math.atan2(Math.sin(d), Math.cos(d));          // the short way round
     let yaw = along, roll = 0.08 + Math.sin(t * 2.1) * 0.03;
     H.anim = 'idle';
-    if (t > C.still) { const q = Math.min(1, (t - C.still) / (C.turn - C.still)); yaw = along + d * q * q; if (!H.turned) { H.turned = true; ctx.sound('noise', 'tap', { pos: { x, y: 1.4, z } }); } }
+    if (t > C.still) { const q = Math.min(1, (t - C.still) / (C.turn - C.still)); yaw = along + d * q * q; if (!H.turned) { H.turned = true; ctx.sound('stinger'); } }
     if (t > C.turn) { yaw = face + Math.sin(t * 40) * 0.12; roll = Math.sin(t * 37) * 0.25; H.anim = 'attack'; }
     fig.root.position.set(x, y0, z); fig.root.rotation.set(0, yaw, 0); fig.body.rotation.z = roll;
     lit(1, x, z);

@@ -1,4 +1,4 @@
-/* game-kit 42b3c838: js/paper-doc.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 3b6c308a: js/paper-doc.js — edit in game-kit and run tools/kit-sync.js */
 // Documents as paper (standard 1.17.0, from 水無瀬病院 #1: 「紙類について、みる風車を真似た雰囲気に」「書類系は書類の形状で見せる」).
 // The feel of みる風車's documents (its js/paper.js: aged, stained, creased paper drawn on a canvas, ink that wavers, a photo pinned on):
 // a docs.json entry opens as a sheet of the kind it is, not as a plain window of paragraphs.
@@ -60,7 +60,7 @@ export function paperURL(kind, seed, w = 560, h = 760) {
   for (let i = 0; i < 2; i++) blot(r() * w, h * (0.7 + r() * 0.3), 60 + r() * 80, '70,80,70', 0.08);   // the water came up to it
   const edge = (horiz) => { const e = horiz ? g.createLinearGradient(0, 0, w, 0) : g.createLinearGradient(0, 0, 0, h); e.addColorStop(0, 'rgba(60,40,20,0.35)'); e.addColorStop(0.06, 'rgba(60,40,20,0)'); e.addColorStop(0.94, 'rgba(60,40,20,0)'); e.addColorStop(1, 'rgba(60,40,20,0.4)'); g.fillStyle = e; g.fillRect(0, 0, w, h); };
   edge(true); edge(false);
-  if (st.holes) { g.fillStyle = 'rgba(20,15,10,0.85)'; for (const y of [h * 0.25, h * 0.75]) { g.beginPath(); g.arc(24, y, 8, 0, Math.PI * 2); g.fill(); } }
+  if (st.holes) { g.fillStyle = 'rgba(20,15,10,0.85)'; for (const y of [h * 0.25, h * 0.75]) { g.beginPath(); g.arc(15, y, 7, 0, Math.PI * 2); g.fill(); } }
   const url = c.toDataURL('image/jpeg', 0.85); cache.set(key, url); return url;
 }
 /** a torn, uneven outline for the sheet (CSS clip-path) */

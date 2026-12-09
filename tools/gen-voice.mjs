@@ -5,7 +5,7 @@
 // Then run tools/gen-data.mjs: it adds "voice" to each line whose file exists.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,6 +30,10 @@ if (dry) process.exit(0);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (t) => t.replace(/水無瀬/g, 'みなせ').replace(/蓮/g, 'れん').replace(/湊/g, 'みなと').replace(/止水弁/g, 'しすいべん').replace(/（[^）]*）/g, '').replace(/[「」『』]/g, '').replace(/……/g, '、').replace(/―/g, '、').replace(/[\[［][^\]］]*[\]］]\s*/g, '');
 const post = async (L) => { const v = VOICES[L.who]; const r = await fetch(`${API}/v1/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'voice', params: { text: say(L.text), speaker: v.speaker, speed: v.speed } }) }); const j = await r.json(); if (!j.id) throw new Error(JSON.stringify(j)); return j.id; };
+// 1.9.0: every voice at the same loudness (-23 LUFS): the most urgent line was the quietest
+const LUFS = -23;
+export function loud(f) { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', f, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }); const m = [...String(r.stderr).matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop(); return m ? Number(m[1]) : null; }
+function level(src, dst) { const v = loud(src), g = v == null || v < -60 ? 0 : LUFS - v; execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-af', `volume=${g.toFixed(1)}dB,alimiter=limit=0.89:level=false`, '-ac', '1', '-b:a', '56k', dst]); }
 let n = 0;
 const pending = [];
 for (const L of todo) pending.push({ L, id: await post(L) });
@@ -38,7 +42,7 @@ for (const job of pending) {
     const j = await (await fetch(`${API}/v1/jobs/${job.id}`)).json();
     if (j.status === 'done') {
       const src = j.files[0].path, dst = path.join(out, `${job.L.id}.mp3`);
-      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-ac', '1', '-b:a', '56k', dst]);
+      level(src, dst);
       await fetch(`${API}/v1/jobs/${job.id}`, { method: 'DELETE' }).catch(() => {});
       if (++n % 20 === 0) console.log(`${n} / ${pending.length}`);
       break;
@@ -48,6 +52,7 @@ for (const job of pending) {
   }
 }
 console.log(`made ${n}`);
+if (args.includes('--level')) { let k = 0; for (const f of fs.readdirSync(out).filter((x) => x.endsWith('.mp3'))) { const p = path.join(out, f), v = loud(p); if (v == null || v < -60 || Math.abs(LUFS - v) <= 1) continue; const t = `${p}.tmp.mp3`; level(p, t); fs.renameSync(t, p); k++; } console.log(`levelled ${k}`); }
 const th = {};
 for (const [k, text] of Object.entries(W)) { const f = `t-${k}.mp3`; if (fs.existsSync(path.join(out, f))) { let sec = text.length * 0.13; try { sec = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path.join(out, f)]).toString().trim()) || sec; } catch {} th[k] = { text, file: f, sec: Math.round(sec * 10) / 10 }; } }
 fs.writeFileSync(path.join(out, 'thoughts.json'), JSON.stringify(th, null, 1) + String.fromCharCode(10));

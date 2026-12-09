@@ -101,22 +101,29 @@
     {
       "who": "黒木",
       "where": "鎖の扉の外",
-      "text": "ここで働いてた人に聞いた。番号がついてるのは、地下の標本室の瓶だけだ、って。……俺は、下までは行けなかった。七番を、持って来い。",
+      "text": "ここで働いてた人に聞いた。番号がついてるのは、地下の標本室の瓶だけだ。",
       "id": "front-5",
       "voice": "assets/voice/front-5.mp3"
     },
     {
       "who": "黒木",
       "where": "鎖の扉の外",
-      "text": "持って来たら、鎖は外す。携帯も返す。……持って来なけりゃ、朝になっても開けねえ。",
+      "text": "蓮が下で何を見たのか、知りたい。俺は、怖くて下まで行けなかった。……だから、七番を持って来い。",
       "id": "front-6",
       "voice": "assets/voice/front-6.mp3"
     },
     {
-      "who": "ひなた",
-      "text": "湊。……受付に、鍵の箱があったよ。地下へ降りる階段の鍵、あるかもしれない。",
+      "who": "黒木",
+      "where": "鎖の扉の外",
+      "text": "持って来たら、鎖は外す。携帯も返す。……持って来なけりゃ、朝になっても開けねえ。",
       "id": "front-7",
       "voice": "assets/voice/front-7.mp3"
+    },
+    {
+      "who": "ひなた",
+      "text": "湊。……受付に、鍵の箱があったよ。地下へ降りる階段の鍵、あるかもしれない。",
+      "id": "front-8",
+      "voice": "assets/voice/front-8.mp3"
     }
   ],
   "key_done": [
@@ -249,6 +256,7 @@
       "where": "窓の向こうの水の中",
       "text": "……かえして……。",
       "id": "gate-2",
+      "vfx": "wall",
       "voice": "assets/voice/gate-2.mp3"
     },
     {
@@ -361,6 +369,7 @@
       "where": "うしろの槽から",
       "text": "……かえして……それは、わたしの……。",
       "id": "rise-2",
+      "vfx": "wall",
       "voice": "assets/voice/rise-2.mp3"
     },
     {
@@ -475,7 +484,7 @@
   "ledger_done": [
     {
       "who": "私",
-      "text": "台帳に、番号と、名前が戻った。七番は、浅井庄一さんの心臓。……早苗さんのお父さんだ。早苗さんが抱えていた瓶を、誰が戸棚に戻したんだろう。",
+      "text": "台帳に、番号と、名前が戻った。七番の欄にも、名前が一つ。……名札の人が抱えていた瓶を、誰が戸棚に戻したんだろう。",
       "id": "ledger_done-1",
       "voice": "assets/voice/ledger_done-1.mp3"
     },
@@ -582,10 +591,20 @@
       "voice": "assets/voice/think_done-4.mp3"
     },
     {
-      "who": "私",
-      "text": "排水口の水の中から、何本もの手が伸びている。……あの水の中へ返すか。一階の黒木さんに渡して、鎖を外してもらうか。決めるのは、私だ。",
+      "who": "ひなた",
+      "text": "……押す力が、弱くなった。手は出てるけど、待ってるみたい。",
       "id": "think_done-5",
       "voice": "assets/voice/think_done-5.mp3"
+    },
+    {
+      "who": "私",
+      "text": "排水口の水の中から、手が伸びている。……あの手に返すか。一階の黒木さんに渡して、鎖を外してもらうか。決めるのは、私だ。",
+      "id": "think_done-6"
+    },
+    {
+      "who": "ひなた",
+      "text": "ここは私が見てる。湊、決めてきて。",
+      "id": "think_done-7"
     }
   ],
   "give": [
@@ -700,6 +719,7 @@
       "where": "排水口の水の中",
       "text": "……なまえ。……わたしの。",
       "id": "return_name-3",
+      "vfx": "wall",
       "voice": "assets/voice/return_name-3.mp3"
     },
     {
@@ -709,7 +729,7 @@
       "voice": "assets/voice/return_name-4.mp3"
     },
     {
-      "who": "浅井早苗",
+      "who": "水の中の声",
       "where": "排水口の水の中",
       "text": "お父さん、見つけた。……ありがとう。呼んでくれて。",
       "id": "return_name-5",
@@ -740,6 +760,7 @@
       "where": "排水口の水の中",
       "text": "……お父さん……。",
       "id": "return_plain-2",
+      "vfx": "wall",
       "voice": "assets/voice/return_plain-2.mp3"
     },
     {
@@ -795,6 +816,7 @@
       "where": "通路の奥",
       "text": "……どこ……。",
       "id": "whisper1-1",
+      "vfx": "wall",
       "voice": "assets/voice/whisper1-1.mp3"
     }
   ],
@@ -804,6 +826,7 @@
       "where": "すぐうしろ",
       "text": "……かえして……。",
       "id": "whisper2-1",
+      "vfx": "wall",
       "voice": "assets/voice/whisper2-1.mp3"
     }
   ],
@@ -813,6 +836,7 @@
       "where": "乾いた床の向こう",
       "text": "……あけて……。",
       "id": "press_open-1",
+      "vfx": "wall",
       "voice": "assets/voice/press_open-1.mp3"
     }
   ],

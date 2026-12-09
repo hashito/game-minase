@@ -7,7 +7,7 @@
     "start": true,
     "kind": "flashlight",
     "photo": "assets/photos/item-flash.webp",
-    "desc": "撮影用に持って来た、手のひらほどの懐中電灯。[F] でつける・消す。",
+    "desc": "撮影用に持って来た、手のひらほどの懐中電灯。",
     "why": "電気の来ていない病院の中を照らす。",
     "feeling": "電池は新しい。……ひなたが用意してくれた。"
   },

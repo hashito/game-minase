@@ -90,7 +90,7 @@ export function installCistern(ext, G) {
     const pipes = []; for (const [x, y, r] of [[T.x0 + 0.2, 2.5, 0.12], [T.x0 + 0.2, 2.15, 0.07], [T.x1 - 0.2, 2.45, 0.14]]) { const g = new THREE.CylinderGeometry(r, r, T.z1 - T.z0 - 0.3, 10); g.rotateX(Math.PI / 2); g.translate(x, y0 + y, (T.z0 + T.z1) / 2); pipes.push(g); }
     // the crate on the platform, where the phone lies
     const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), new THREE.MeshStandardMaterial({ color: 0xffffff, map: crateTex(), roughness: 0.95 })); crate.position.set(1.15, y0 + T.top + 0.24, iz - 0.1); crate.rotation.y = 0.15; crate.name = 'cistern-crate'; grp.add(crate);
-    solid(1.15, iz - 0.1, 0.6, 0.6);
+    solid(1.15, iz - 0.1, 0.6, 0.6).name = 'cistern-crate';
     for (const [geos, m, name] of [[decks, deckM, 'cistern-deck'], [frames, steel, 'cistern-frames'], [rails, rail, 'cistern-rails'], [stone, concrete, 'cistern-stone'], [pipes, steel, 'cistern-pipes']]) { const o = new THREE.Mesh(mergeGeometries(geos), m); o.name = name; o.receiveShadow = true; grp.add(o); }
     // what the player can read on the walls is really there: the 7s scratched into the concrete beside the platform, the two water lines of the back passage
     const decal = (w, h, pw, ph, x, y, z, draw, name) => {
@@ -118,9 +118,9 @@ export function installCistern(ext, G) {
     for (const z of [T.z0 + 0.35, T.z1 - 0.35]) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.16), G.M.emergOff); box.position.set(T.x, y0 + 2.5, z); grp.add(box);
       const glow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.1), G.M.emerg); glow.position.set(T.x, y0 + 2.43, z); glow.visible = false; grp.add(glow);
-      const e = { room: 'QT', floor: 0, x: T.x, y: y0 + 2.2, z, i: 0, d: 11 }; (W.lamps || []).push(e); G.qtLamps.push({ e, glow });
+      const e = { room: 'QT', floor: 0, x: T.x, y: y0 + 2.2, z, i: 0, d: 16 }; (W.lamps || []).push(e); G.qtLamps.push({ e, glow });
     }
-    G.qtLight = (on) => { for (const L of G.qtLamps) { L.e.i = on ? 6 : 0; L.glow.visible = on; } };
+    G.qtLight = (on) => { for (const L of G.qtLamps) { L.e.i = on ? 9 : 0; L.glow.visible = on; } };
     // the eye: up on the walkway; in an emptied chamber on the grating just above its water line
     const sill = G.sillLiftAt;
     G.sillLiftAt = (x, z) => {
