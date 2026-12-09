@@ -84,7 +84,7 @@ export function installChimera(ext, G) {
     const ripple = 0.75 + 0.25 * Math.sin(T * 3.1) * Math.sin(T * 1.7 + 1);
     // just above the water (P3's surface is 0.42 m); the dot version's darker figure takes twice the light
     // 1.9.0: low and soft (she rose out of the tank as a white stick); over her back while she swims (the back is what you see)
-    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 1.3); }
+    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 0.8); }
     else { key.position.set(x - dx * 0.8, y0 + 0.3, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 1.2) * ripple; }
     if (H.rise > 0) glow.intensity *= 0.6;
   }
@@ -366,7 +366,7 @@ export function installChimera(ext, G) {
     for (const m of fig.mist) m.material.opacity = 0.25 * k;
     lit(0.55 + 0.45 * k, S.x, S.z);
     S.snd = (S.snd || 0) - dt; if (S.snd <= 0 && k < 0.5) { S.snd = 0.85; ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: S.x, y: wy, z: S.z }, n: 1, gain: 0.6 }); }   // you hear where she swims
-    S.wake = (S.wake || 0) - dt; if (S.wake <= 0 && G.wake) { S.wake = 0.28; G.wake(S.x + (Math.random() - 0.5) * 0.5, wy, S.z + (Math.random() - 0.5) * 0.5, true); }
+    S.wake = (S.wake || 0) - dt; if (S.wake <= 0 && G.wake) { S.wake = 0.14; G.wake(S.x + (Math.random() - 0.5) * 0.5, wy, S.z + (Math.random() - 0.5) * 0.5, true); }
   }
   function swimStep(dt, cam, ps) {
     if (!H.swim) swimIn(cam);

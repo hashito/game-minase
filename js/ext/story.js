@@ -242,13 +242,12 @@ export function installStory(ext, G) {
   });
 
   // the window of the second watertight door: the first sight of her (the pump draws the water down and she sinks with it)
-  /** a closer look for a moment (fov eases to `fov` after `delay` ms; the prompt and the cross hide); returns the function that eases back */
-  function closeup(fov, delay = 0) {
-    const cam = ctx.camera, fov0 = G.fov0 || (G.fov0 = cam.fov); let t = 0, dir = 1, run = false; document.body.classList.add('mn-closeup');
-    const step = () => { t = Math.max(0, Math.min(1, t + dir * 0.035)); const e = t * t * (3 - 2 * t); cam.fov = fov0 + (fov - fov0) * e; cam.updateProjectionMatrix(); if ((dir > 0 && t < 1) || (dir < 0 && t > 0)) requestAnimationFrame(step); else run = false; };
-    const go = () => { if (!run) { run = true; requestAnimationFrame(step); } };
-    later(go, delay);
-    return () => { dir = -1; document.body.classList.remove('mn-closeup'); go(); };
+  /** a closer look for a moment: the kit's lookTo with its zoom (guidance.js keeps the fov, a fov set by hand is pulled back); the prompt and the
+   *  cross hide until the returned function is called. `fov` is the angle wanted, `sec` how long the view is held on `at` */
+  function closeup(at, fov, delay, sec) {
+    const base = 72;
+    later(() => { document.body.classList.add('mn-closeup'); if (ctx.lookTo) ctx.lookTo(at, { sec, speed: 3, zoom: base / fov }); }, delay);
+    return () => document.body.classList.remove('mn-closeup');
   }
   function gateScene() {
     setFlag('gate_seen'); quiet(5);
@@ -256,7 +255,7 @@ export function installStory(ext, G) {
     const at = { x: -4, y: ctx.world.floorY(0) + 1.55, z: -81.8 };
     if (ctx.lookTo) ctx.lookTo(at, { sec: 1.2 });
     // a closer look: the camera narrows on the round window while the palms come, the prompt and the cross hide; back after the words
-    const unzoom = closeup(38, 900);
+    const unzoom = closeup(at, 36, 900, 3.6);
     G.ghostStart('gate', G.gateS - 4, { speed: 1.6, onStop: () => {
       G.palms.forEach((p, i) => later(() => { p.on = 1; p.t = 0; noise('thud', at); if (i === 0) { ctx.sound('stinger'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.9); } if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); }, [0, 700, 1200][i]));
       later(() => { for (const p of G.palms) { p.on = 2; p.t = 0; } }, 3000);
@@ -315,9 +314,9 @@ export function installStory(ext, G) {
     takeSnap(); chaseFrom(0, 5.0);   // 5 s: time to turn, see what rises out of the tank, and still run
     G.cp = null; ctx.checkpoint = CP_START;
     if (ctx.lookTo) ctx.lookTo({ x: 6.9, y: ctx.world.floorY(0) + 1.3, z: -104 }, { sec: 1.6 });   // #20: you see her rise, every time
-    { const back = closeup(44, 1800); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
+    { const back = closeup({ x: 6.9, y: ctx.world.floorY(0) + 1.5, z: -104 }, 40, 1700, 3.0); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
     say('chase_go', 7);
-    later(() => { if (ctx.controlHint) ctx.controlHint('run', { why: 'ここからは走れる。', once: false }); }, 1800);
+    later(() => { if (ctx.controlHint) ctx.controlHint('run', { why: 'ここからは走れる。', once: false }); }, 4900);   // 1.9.1: after the close-up
     later(() => { if (G.lightOut) { say('chase_dark', 5); if (ctx.controlHint) ctx.controlHint('light', { why: '懐中電灯が消えた。', text: '叩いてつけ直す', once: false }); } }, 3400);
   }
   // 1.9.0: the checkpoint is the last one passed, on either way (G.cp, saved; a save of 1.8 has only the flags of the long way)
