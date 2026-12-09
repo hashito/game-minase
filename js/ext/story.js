@@ -314,10 +314,10 @@ export function installStory(ext, G) {
     takeSnap(); chaseFrom(0, 5.0);   // 5 s: time to turn, see what rises out of the tank, and still run
     G.cp = null; ctx.checkpoint = CP_START;
     if (ctx.lookTo) ctx.lookTo({ x: 6.9, y: ctx.world.floorY(0) + 1.3, z: -104 }, { sec: 1.6 });   // #20: you see her rise, every time
-    { const back = closeup({ x: 6.9, y: ctx.world.floorY(0) + 1.5, z: -104 }, 40, 1700, 3.0); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
-    say('chase_go', 7);
+    { const back = closeup({ x: 6.9, y: ctx.world.floorY(0) + 0.9, z: -104 }, 40, 1700, 3.0); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
+    later(() => say('chase_go', 7), 4800);   // 1.9.1: the words after she is seen
     later(() => { if (ctx.controlHint) ctx.controlHint('run', { why: 'ここからは走れる。', once: false }); }, 4900);   // 1.9.1: after the close-up
-    later(() => { if (G.lightOut) { say('chase_dark', 5); if (ctx.controlHint) ctx.controlHint('light', { why: '懐中電灯が消えた。', text: '叩いてつけ直す', once: false }); } }, 3400);
+    later(() => { if (G.lightOut) { say('chase_dark', 5); if (ctx.controlHint) ctx.controlHint('light', { why: '懐中電灯が消えた。', text: '叩いてつけ直す', once: false }); } }, 6400);
   }
   // 1.9.0: the checkpoint is the last one passed, on either way (G.cp, saved; a save of 1.8 has only the flags of the long way)
   const setCp = (key, line) => { if (G.cp === key) return; const first = !flag(`cp_${key}`); setFlag(`cp_${key}`); G.cp = key; ctx.checkpoint = CPS[key]; takeSnap(); if (line && first) say(line, 2.5); };
