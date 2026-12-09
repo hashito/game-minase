@@ -3,6 +3,7 @@
 // They share one small state (G). Order matters: the valves first (hospital.js uses their grate picture), then the hospital, her, the story.
 import { installWater } from './water.js';
 import { installHospital } from './hospital.js';
+import { installCistern } from './cistern.js';
 import { installHina } from './hina.js';
 import { installDress } from './dress.js';
 import { installChimera } from './chimera.js';
@@ -17,6 +18,7 @@ export default function (ext, env = {}) {
   if (!(env.manifest && env.manifest.dot)) ext.registerTitleButton('dot-version', { label: 'ドット版（一人称）で遊ぶ', order: 200, run() { location.href = '/dot-fps'; } });
   installWater(ext, G);
   installHospital(ext, G);
+  installCistern(ext, G);
   installDress(ext, G);
   installHina(ext, G);
   installChimera(ext, G);

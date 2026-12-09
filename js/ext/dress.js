@@ -101,8 +101,7 @@ export function installDress(ext, G) {
 
     // ---------------- #19 hand prints: on the floor of the low passage, and inside the reception glass ----------------
     const printM = (seed, glass) => new THREE.MeshStandardMaterial({ color: glass ? 0x8c9893 : 0x060807, roughness: glass ? 0.6 : 0.08, metalness: glass ? 0 : 0.5, transparent: true, opacity: glass ? 0.32 : 0.95, alphaMap: handAlpha(seed, glass), depthWrite: false, side: THREE.DoubleSide });
-    { const ms = [printM(1), printM(2), printM(3)];
-      for (let i = 0; i < 11; i++) decal('P2', -5.6 - i * 0.48, -41.8 + (i % 2 ? 0.28 : -0.28), 0.22, 0.28, ms[i % 3], 0.013 + i * 0.0002, Math.PI / 2 + (i % 2 ? 0.25 : -0.2)); }
+// 1.9.0: the prints on the floor of the low passage are gone (it lies under knee water since 1.6.0; the prints are on its wall, hospital.js markTex)
 
     // ---------------- #5 the reception window: an opening in the wall (plan D_MADO), a counter in it, glass above ----------------
     {

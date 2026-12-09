@@ -280,6 +280,48 @@
       "wallTex": "concrete_stained"
     },
     {
+      "id": "Q1",
+      "name": "貯水槽への通路",
+      "x": 3.6,
+      "z": -81,
+      "w": 2,
+      "d": 7,
+      "floor": 0,
+      "kind": "corridor",
+      "type": "corridor",
+      "furnish": false,
+      "floorTex": "concrete_wet",
+      "wallTex": "concrete_stained"
+    },
+    {
+      "id": "QT",
+      "name": "貯水槽",
+      "x": 0.6,
+      "z": -74,
+      "w": 8,
+      "d": 22,
+      "floor": 0,
+      "kind": "room",
+      "type": "workshop",
+      "furnish": false,
+      "floorTex": "concrete_wet",
+      "wallTex": "concrete_damp"
+    },
+    {
+      "id": "Q3",
+      "name": "貯水槽の裏の通路",
+      "x": 3.6,
+      "z": -52,
+      "w": 2,
+      "d": 11,
+      "floor": 0,
+      "kind": "corridor",
+      "type": "corridor",
+      "furnish": false,
+      "floorTex": "concrete_wet",
+      "wallTex": "concrete_stained"
+    },
+    {
       "id": "HYOHON",
       "name": "病理標本室",
       "x": 5,
@@ -384,7 +426,7 @@
       "look": "swing",
       "closable": true,
       "unlock": "ward",
-      "hint": "階段ホールの防火扉。鎖と南京錠がかかっている。受付に鍵があるかもしれない。"
+      "hint": "階段ホールの防火扉。南京錠がかかっている。受付に鍵があるかもしれない。"
     },
     {
       "id": "D_BSTAIR",
@@ -515,6 +557,54 @@
       "width": 1.2,
       "look": "swing",
       "closable": true
+    },
+    {
+      "id": "D_QN",
+      "a": "P4B",
+      "b": "Q1",
+      "x": 4.6,
+      "z": -81,
+      "width": 1.2,
+      "look": "swing",
+      "closable": true,
+      "unlock": "passage",
+      "hint": "南の壁の鉄の扉。「貯水槽」と書いてある。",
+      "reason": "二枚目の防水扉の先から、貯水槽を抜ける近道（1.9.0）"
+    },
+    {
+      "id": "D_Q1T",
+      "a": "Q1",
+      "b": "QT",
+      "x": 4.6,
+      "z": -74,
+      "width": 1.4,
+      "look": "none",
+      "open": true,
+      "reason": "通路の先が貯水槽の足場"
+    },
+    {
+      "id": "D_QT3",
+      "a": "QT",
+      "b": "Q3",
+      "x": 4.6,
+      "z": -52,
+      "width": 1.4,
+      "look": "none",
+      "open": true,
+      "reason": "足場の先が裏の通路"
+    },
+    {
+      "id": "D_QS",
+      "a": "P2",
+      "b": "Q3",
+      "x": 3.6,
+      "z": -41.8,
+      "width": 1.1,
+      "look": "swing",
+      "closable": true,
+      "unlock": "passage",
+      "hint": "鉄の扉。「貯水槽」と書いてある。",
+      "reason": "低い通路の手前へ出る、貯水槽の裏の扉。閂は貯水槽の側（1.9.0）"
     },
     {
       "id": "ST_DOWN",
@@ -1137,6 +1227,6 @@
       "direct-total",
       "no-corridor"
     ],
-    "why": "出口は鎖をかけられた正面の扉一つ（閉じ込められる話）。研究棟への地下通路は一本道（長い一本道を、止水弁を回しながら逃げる場面として作った）。"
+    "why": "出口は鎖をかけられた正面の扉一つ（閉じ込められる話）。研究棟への地下通路は、水の通路と貯水槽の二つの道（1.9.0）を、止水弁を回しながら逃げる場面として作った。"
   }
 }

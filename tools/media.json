@@ -91,7 +91,22 @@
     { "key":  "th-re-sign", "size":  "768x768", "prompt":  "a wide rusty steel double loading door of a hospital mortuary at night, above it a small plain rusty metal plate with nothing on it, rust streaks down the tiles, cold dim light" },
     { "key":  "doc-nurse", "size":  "768x768", "prompt":  "a small blank memo sheet of lined paper taped with yellowed tape on a wet white tiled wall in a concrete corridor, completely blank, water drops, flashlight beam, close-up" },
     { "key":  "doc-katsu", "size":  "768x768", "prompt":  "a single blank page of thick old paper in a clear plastic sleeve lying on a rusty steel shelf, completely blank, ink stains only, dim light, close-up" },
-    { "key":  "doc-flood", "size":  "768x768", "prompt":  "a metal clipboard hanging from a pipe in a flooded basement corridor, holding a blank grid paper sheet with water stains, completely blank, flashlight beam, close-up" }
+    { "key":  "doc-flood", "size":  "768x768", "prompt":  "a metal clipboard hanging from a pipe in a flooded basement corridor, holding a blank grid paper sheet with water stains, completely blank, flashlight beam, close-up" },
+    { "key": "item-renphone", "size": "768x768", "prompt": "an old smartphone with a cracked dark screen inside a clear zip waterproof bag, lying on a wet wooden crate, water drops on the plastic, flashlight beam, close-up, no text" },
+    { "key": "doc-tank", "size": "768x768", "prompt": "a small blank metal notice board screwed on a wet concrete wall beside a steel door, completely blank, rust streaks, flashlight beam, close-up" },
+    { "key": "th-qt-water", "size": "768x768", "prompt": "view down past a rusty steel handrail into completely black still water in an underground concrete cistern, a pale piece of cloth drifting under the surface, flashlight beam fading in the water" },
+    { "key": "th-qt-seven", "size": "768x768", "prompt": "a wet concrete wall covered with many rough scratched tally-like diagonal marks, scratched with a stone, small and neat at the top, large and crooked at the bottom, flashlight beam, no letters" },
+    { "key": "th-q3-line", "size": "768x768", "prompt": "a narrow concrete passage wall with two brown horizontal water stain lines, the upper one near the ceiling with long scratch marks above it, flashlight beam" },
+    { "key": "tk-ren-phone", "size": "1344x768", "prompt": "close-up at night of a chained glass door seen from inside, through the narrow gap a man's hand holds an old smartphone with a cracked glowing screen connected to a cable, rain on the glass, the screen shows only darkness, no text" },
+    { "key": "face-ren", "size": "768x768", "prompt": "portrait of a thin Japanese boy about sixteen, short black wet hair, dark rain jacket, tired gentle eyes, looking slightly aside, dark background, head and shoulders" },
+    { "key": "end-e4", "size": "1344x768", "prompt": "a young Japanese man in a black rain jacket pulling a heavy chain off the handles of glass double doors of an abandoned hospital at night, rain outside, car headlights behind him" },
+    { "key": "end-e4-p2", "size": "1344x768", "prompt": "a young Japanese man in a wet black rain jacket carrying a tired young woman with short black hair on his back through a dark flooded basement corridor, green emergency light, both fully clothed" },
+    { "key": "end-e4-b", "size": "1344x768", "prompt": "the open glass front doors of an abandoned hospital seen from inside at dawn, a heavy chain lying on the wet stone steps, thin rain, pale light, nobody" },
+    { "key": "end-e4-p4", "size": "1344x768", "prompt": "a boy's hand holding a pencil over a sheet of paper on a low table, the paper covered with dense grey pencil scribbles, morning light from a window, close-up, no readable letters" },
+    { "key": "end-e4-p5", "size": "1344x768", "prompt": "many small boxes wrapped in white cloth placed in rows on a table in a quiet bright hall, white chrysanthemums beside them, soft light" },
+    { "key": "end-e4-c", "size": "1344x768", "prompt": "a simple Japanese breakfast on a small kitchen table, a steaming rice bowl and miso soup, two chairs, warm morning light, nobody" },
+    { "key": "end-e4-p7", "size": "1344x768", "prompt": "an old smartphone with a cracked screen lying on a dark wooden desk at night, the screen glowing faintly with a completely black video, a power cable, dark room, no text" },
+    { "key": "end-e4-p8", "size": "1344x768", "prompt": "extreme close-up of black water surface in total darkness, one faint pale reflection like a face turned away under the ripples, underground cistern" }
   ],
   "seeds": {"th-kd-stairs": 11, "tk-kuroki-door": 5, "th-re-sign": 7}
 }

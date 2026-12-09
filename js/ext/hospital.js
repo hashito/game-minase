@@ -107,17 +107,21 @@ function markTex(kind, seed = 1) {
     // 1.6.2 (5th play test #5 「床全体が濡れているのでおかしい」): on the wall above the water line, a row that crawls toward the way in.
     // 1.7.1 (the coordinator: 「手に見えない」): dark wet prints with a sheen on their edge, the fingers spread, each with a run of water
     // under it, climbing from the water line up the wall toward the way in (east on the north wall = -u)
-    const hand = (x, y, s, a) => {
-      const shape = () => { g.beginPath(); g.ellipse(0, 12, 15, 18, 0, 0, 7); g.fill();
-        for (let f = 0; f < 4; f++) { const fa = -0.5 + f * 0.33; g.save(); g.rotate(fa); g.beginPath(); g.ellipse(0, -28 - (f === 1 || f === 2 ? 5 : 0), 4, 15 + (f === 1 || f === 2 ? 2 : -1), 0, 0, 7); g.fill(); g.restore(); }
-        g.save(); g.translate(-14, 8); g.rotate(-1.15); g.beginPath(); g.ellipse(0, -12, 4.2, 12, 0, 0, 7); g.fill(); g.restore(); };
-      g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
-      g.fillStyle = 'rgba(12,9,7,0.82)'; shape();                                   // the wet print
-      g.globalCompositeOperation = 'source-atop'; g.translate(2.2, -2.2); g.fillStyle = 'rgba(190,200,205,0.22)'; shape(); g.translate(-4.4, 4.4); g.fillStyle = 'rgba(12,9,7,0.9)'; shape();   // a thin light edge on one side: the sheen
+    // 1.9.0 (left from 1.8.0: 「遠目に肉球に見える」): three large prints, upright, as a human hand leaves them - long fingers with a break at
+    // the joints, the two pads of the palm with the hollow between, the thumb low at the side - and each slid a little before it let go
+    const hand = (x, y, s, a, flip) => {
+      const pad = (px, py, rx, ry, ra = 0) => { g.beginPath(); g.ellipse(px, py, rx, ry, ra, 0, 7); g.fill(); };
+      const shape = () => {
+        pad(-9, 6, 10, 19, 0.12); pad(9, 8, 9, 17, -0.15); pad(0, -8, 17, 8);                       // heel, outer edge, the row under the fingers
+        for (const [fx, len, fa] of [[-14, 38, -0.2], [-5, 47, -0.05], [5, 44, 0.07], [14, 33, 0.24]]) { g.save(); g.translate(fx, -14); g.rotate(fa); pad(0, -len * 0.2, 4.3, len * 0.17); pad(0, -len * 0.56, 4, len * 0.15); pad(0, -len * 0.9, 4.2, len * 0.14); g.restore(); }
+        g.save(); g.translate(-17, 8); g.rotate(-0.85); pad(0, -9, 4.8, 9); pad(0, -27, 4.6, 8); g.restore(); };
+      g.save(); g.translate(x, y); g.rotate(a); g.scale(flip ? -s : s, s);
+      const sm = g.createLinearGradient(0, 10, 0, 70); sm.addColorStop(0, 'rgba(12,9,7,0.5)'); sm.addColorStop(1, 'rgba(12,9,7,0)'); g.fillStyle = sm; for (const dx of [-15, -5, 5, 14]) g.fillRect(dx - 3, 8, 6, 34 + rnd() * 26);
+      g.fillStyle = 'rgba(12,9,7,0.88)'; shape();
       g.restore();
-      g.fillStyle = 'rgba(14,11,8,0.6)'; for (let r = 0; r < 3; r++) { const dx = x + (rnd() - 0.5) * 18 * s, len = 14 + rnd() * 30; g.fillRect(dx, y + 26 * s, 2.2, len); }   // water running down
+      g.fillStyle = 'rgba(14,11,8,0.55)'; for (let r = 0; r < 3; r++) g.fillRect(x + (rnd() - 0.5) * 22 * s, y + 24 * s, 1.8, 18 + rnd() * 40);   // water running down
     };
-    for (let i = 0; i < 5; i++) { const t = i / 4; hand(212 - t * 160 + (rnd() - 0.5) * 8, 210 - t * 120 + (i % 2) * 14, 1.15 + rnd() * 0.25, -Math.PI / 2 + 0.35 + (rnd() - 0.5) * 0.4); }
+    hand(206, 168, 1.15, 0.22, false); hand(130, 120, 1.3, -0.08, seed % 2 > 0); hand(50, 92, 1.0 + rnd() * 0.2, -0.3, true);
   } else if (kind === 'stain') {
     for (let i = 0; i < 9; i++) { const x = 30 + i * 24 + rnd() * 10; const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(90,60,30,0.7)'); gr.addColorStop(1, 'rgba(90,60,30,0)'); g.fillStyle = gr; g.fillRect(x, 0, 3 + rnd() * 6, 120 + rnd() * 136); }
     g.fillStyle = 'rgba(70,50,30,0.55)'; g.fillRect(0, 0, 256, 18);
@@ -256,7 +260,7 @@ export function installHospital(ext, G) {
       const run = (x0, z0, x1, z1, y, r) => { pipeAlong(x0, z0, x1, z1, y, r); bands(x0, z0, x1, z1, y, r); };
       run(1.75, -1.4, 1.75, -40.8, 2.55, 0.09); run(1.78, -1.4, 1.78, -40.8, 2.25, 0.05); run(3.45, -1.4, 3.45, -40.8, 0.3, 0.07); run(3.42, -1.4, 3.42, -40.8, 2.6, 0.06);
       run(-18.45, -43, -18.45, -80.8, 2.5, 0.09); run(-16.75, -43, -16.75, -80.8, 0.35, 0.07);
-      run(-18.4, -82.45, -4.2, -82.45, 2.5, 0.08); run(-3.8, -82.45, 9.8, -82.45, 2.5, 0.08); run(-18.4, -81.15, 9.8, -81.15, 0.3, 0.06);
+      run(-18.4, -82.45, -4.2, -82.45, 2.5, 0.08); run(-3.8, -82.45, 9.8, -82.45, 2.5, 0.08); run(-18.4, -81.15, 3.9, -81.15, 0.3, 0.06); run(5.3, -81.15, 9.8, -81.15, 0.3, 0.06);   /* 1.9.0: the door of the cistern between */ run(5.45, -80.8, 5.45, -74.2, 2.5, 0.09); run(5.45, -51.8, 5.45, -41.2, 2.5, 0.09); run(3.75, -80.8, 3.75, -74.2, 0.3, 0.07);
       run(9.85, -83, 9.85, -99.8, 2.5, 0.08); run(8.15, -83, 8.15, -99.8, 0.32, 0.06);
       run(0.2, 6.2, 19.8, 6.2, 2.6, 0.1); run(0.2, 8.8, 19.8, 8.8, 2.55, 0.07);
       run(0.2, 9.3, 5.8, 9.3, 2.6, 0.12); run(0.25, 9.3, 0.25, 14.8, 2.6, 0.12);
@@ -309,7 +313,7 @@ export function installHospital(ext, G) {
     // the water ends against it (check-playtest P60 walks every edge of every surface). The watertight doors have a high coaming (0.5 m) with
     // a step on each side, the specimen room a raised threshold, the doors of the basement rooms an ankle sill. Rooms an open doorway joins
     // share one level (story.js levels()). You step over a sill (the eye rises, G.sillLiftAt) and so does she (chimera.js).
-    const SILLS = { D_P1: 0.5, D_GATE: 0.5, D_END: 0.5, D_PUMP: 0.22, D_JIMU: 0.22, D_REIAN: 0.22 };
+    const SILLS = { D_P1: 0.5, D_GATE: 0.5, D_END: 0.5, D_QN: 0.5, D_QS: 0.5, D_Q1T: 0.7, D_QT3: 0.7, D_PUMP: 0.22, D_JIMU: 0.22, D_REIAN: 0.22 };
     // 1.8.0 (2026-11-27 /dot-fps #4 「最後のホルマリンの部屋の入口の水のエフェクトがはみ出しています」): the sills were the opening + 14 cm
     // wide, so their pale tops ran 7 cm into the jambs on each side, and in the dot version the pale mottled concrete read as foam - water
     // spilling out of the doorway. They are the opening's own width now (inside the jambs) and darker, wet concrete with a dark edge.
@@ -497,6 +501,7 @@ export function installHospital(ext, G) {
       // the formalin tank sunk in the floor (west half): a rim and the yellow liquid; a white rag floats on it
       const tx = 6.9, tz = -104;
       for (const [w, d, x, z] of [[1.6, 0.12, tx, tz - 1.1], [1.6, 0.12, tx, tz + 1.1], [0.12, 2.32, tx - 0.8, tz], [0.12, 2.32, tx + 0.8, tz]]) box('HYOHON', x, z, w, 0.3, d, M.white, 0, true);
+      { const f = box('HYOHON', tx, tz, 1.5, 0.2, 2.1, M.hidden, 0, true); f.name = 'tank-solid'; f.castShadow = false; }   // 1.9.0: no 1.6 m2 pocket of floor inside the tank (check:traps)
       G.tank = flat('HYOHON', tx, tz, 1.5, 2.1, M.formalin, 0.22); G.tank.userData.rectOk = true;   // the liquid in a square tank
       flat('HYOHON', tx + 0.2, tz - 0.3, 0.4, 0.3, M.paper, 0.235, 0.6);
       // the glass cabinet on the north wall: jar 7 on its middle shelf, at the back
@@ -518,7 +523,7 @@ export function installHospital(ext, G) {
     // ---------------- the emergency lights of the passage (S_LAMP1-4): a box high on the wall that glows when on ----------------
     G.lampFlame = {}; G.lampEntry = {}; G.lampS = {};
     const lamps = W.lamps || [];
-    const PASS = new Set(['P1', 'P2', 'P3', 'P4A', 'P4B', 'P5', 'HYOHON']), B1 = new Set(['B_ROKA', 'B_STAIR', 'PUMP', 'JIMU', 'MOUTH', 'REIAN']);
+    const PASS = new Set(['P1', 'P2', 'P3', 'P4A', 'P4B', 'P5', 'HYOHON', 'Q1', 'QT', 'Q3']), B1 = new Set(['B_ROKA', 'B_STAIR', 'PUMP', 'JIMU', 'MOUTH', 'REIAN']);
     for (let i = lamps.length - 1; i >= 0; i--) if (PASS.has(lamps[i].room)) lamps.splice(i, 1);
     for (const o of [...W.group.children]) if (/^lamp(shade|bulb|cord):/.test(o.name)) o.visible = false;   // no power: no bulbs anywhere
     const st = (id) => ctx.data.plan.stations.find((s) => s.id === id);
@@ -559,7 +564,7 @@ export function installHospital(ext, G) {
     }
 
     // ---------------- drips: water falling from the ceiling here and there (one Points draw) ----------------
-    const DRIPS = [['GENKAN', 4.4, 20.4], ['MACHI', 8.0, 19.8], ['ROKA', 9.5, 16.5], ['KAIDAN', 15.0, 11.0], ['B_ROKA', 5.0, 7.5], ['B_ROKA', 12.5, 7.4], ['MOUTH', 2.0, 2.5], ['P1', 2.4, -12], ['P1', 2.8, -30], ['P3', -17.8, -52], ['P3', -17.4, -70], ['P4B', 4.0, -81.8], ['P5', 9.2, -90], ['HYOHON', 10.0, -103], ['REIAN', 8.0, 4.0]];
+    const DRIPS = [['GENKAN', 4.4, 20.4], ['MACHI', 8.0, 19.8], ['ROKA', 9.5, 16.5], ['KAIDAN', 15.0, 11.0], ['B_ROKA', 5.0, 7.5], ['B_ROKA', 12.5, 7.4], ['MOUTH', 2.0, 2.5], ['P1', 2.4, -12], ['P1', 2.8, -30], ['P3', -17.8, -52], ['P3', -17.4, -70], ['P4B', 4.0, -81.8], ['P5', 9.2, -90], ['QT', 6.6, -65], ['QT', 3.0, -55], ['Q3', 4.4, -46], ['HYOHON', 10.0, -103], ['REIAN', 8.0, 4.0]];
     const dp = new Float32Array(DRIPS.length * 3), dv = DRIPS.map((d, i) => ({ x: d[1], z: d[2], y0: fy(d[0]) + 2.9, y1: fy(d[0]) + 0.05, t: (i * 0.37) % 1 }));
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
     const drips = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xaac4c0, size: 0.035, transparent: true, opacity: 0.7, depthWrite: false })); drips.frustumCulled = false; grp.add(drips);

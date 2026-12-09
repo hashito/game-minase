@@ -7,14 +7,17 @@ import { W } from './words.js';
 
 // 1.6.0 (4th play test #5 「水の中を歩いているのに水の音がしません」): the step is the water under it (G.waterYAt): to the shin or deeper 'wade'
 // (kit 1.38.0: the leg pushed through, the splash of the foot), ankle water 'water', else the floor of the room
-const ROOM_SURFACE = { P2: 'concrete', P5: 'concrete', PUMP: 'concrete' };
+const ROOM_SURFACE = { P2: 'concrete', P5: 'concrete', PUMP: 'concrete', QT: 'grating' };
 const W_LV = 0.42, FLOOD = 0.46, PRE = 0.56;   // the passage's knee water; after the jar; behind a shut watertight door (above its 0.5 m coaming)
-const PASS_W = ['P1', 'P2', 'P3', 'P4A'], PASS_E = ['P4B', 'P5'], B1W = ['B_ROKA', 'B_STAIR', 'MOUTH'];
+const PASS_W = ['P1', 'P2', 'P3', 'P4A'], PASS_E = ['P4B', 'P5'], B1W = ['B_ROKA', 'B_STAIR', 'MOUTH'], PASS_Q = ['Q1', 'QT', 'Q3'];
 // 1.5.0 (3rd play test #3 「非常灯をつけたときにもっと明るく」): 3.4 -> 8 (and 24 m of reach, hospital.js)
 const LAMP_I = 8;
-const PASSAGE = new Set(['P1', 'P2', 'P3', 'P4A', 'P4B', 'P5', 'HYOHON']);
+const PASSAGE = new Set(['P1', 'P2', 'P3', 'P4A', 'P4B', 'P5', 'HYOHON', 'Q1', 'QT', 'Q3']);
 // the checkpoints of the run back (outside the low zone: you come back standing)
 const CP_GATE = { x: -5.2, z: -81.8, yaw: Math.PI / 2, floor: 0 }, CP_MID = { x: -17.2, z: -41.8, yaw: -Math.PI / 2, floor: 0 };
+const CP_Q1 = { x: 4.6, z: -79.2, yaw: Math.PI, floor: 0 }, CP_Q3 = { x: 4.6, z: -46, yaw: Math.PI, floor: 0 }, CP_START = { x: 9, z: -106.4, yaw: 0, floor: 0 };   // 1.9.0: the cistern's two
+const CPS = { gate: CP_GATE, mid: CP_MID, q1: CP_Q1, q3: CP_Q3 };
+const QT_HIGH = 0.68, QT_SEC = 62;   // 1.9.0: the cistern in the chase: the water comes up over the walkway in this time
 // the scripted moments on the way in: [id, x, z, what]. Each runs once, when you first walk past its point
 const EVENTS = [
   ['e1', 2.6, -8, 'drip'], ['e2', 2.6, -16.5, 'hair'], ['e3', 2.6, -27, 'flick'], ['e4', 2.6, -36, 'clang'],
@@ -66,6 +69,7 @@ export function installStory(ext, G) {
     for (const [r, y] of Object.entries(levels())) G.setWater(r, y.y, y.o);
     if (done('T_RESCUE')) { G.waterResidue('PUMP', 0.4); G.waterResidue('B_ROKA', 0.4); }   // 1.3.0 (#10): the line the flood left, also in a resumed game
     if (done('T_THINK') && (G.wrong || 0) > 0) G.waterResidue('JIMU', 0.06 + G.wrong * 0.18);
+    G.qtLight(done('T_GEN')); G.boltSync();
     G.drainWater.visible = done('T_LEDGER') && !done('T_RETURN');
     G.drainHands.visible = done('T_THINK') && !done('T_RETURN');
     // the doors
@@ -85,16 +89,18 @@ export function installStory(ext, G) {
   /** the level of every basement room now: { room: { y, o } } */
   function levels() {
     const sealed = done('T_SEAL') && !done('T_RESCUE'), out = {};
-    const b1 = sealed ? 0.4 : done('T_BOUSUI') && !done('T_SEAL') ? 0.12 : 0.07;
+    const b1 = sealed ? sealedY() : done('T_BOUSUI') && !done('T_SEAL') ? 0.12 : 0.07;
     for (const r of B1W) out[r] = { y: b1 };
-    out.PUMP = { y: sealed ? 0.4 : null }; out.REIAN = { y: sealed ? 0.4 : null };
-    out.JIMU = { y: sealed ? 0.4 : done('T_LEDGER') && !done('T_THINK') ? 0.06 + (G.wrong || 0) * 0.18 : null, o: { drain: done('T_THINK') } };
+    out.PUMP = { y: sealed ? sealedY() : null }; out.REIAN = { y: sealed ? sealedY() : null };
+    out.JIMU = { y: sealed ? sealedY() : done('T_LEDGER') && !done('T_THINK') ? 0.06 + (G.wrong || 0) * 0.18 : null, o: { drain: done('T_THINK') } };
     const lv = done('T_JAR') ? FLOOD : W_LV;
     for (const r of PASS_W) out[r] = { y: done('T_BOUSUI') ? lv : PRE };
     for (const r of PASS_E) out[r] = { y: done('T_GATE') ? lv : PRE };
+    for (const r of PASS_Q) out[r] = { y: r === 'QT' && G.qtRise ? QT_HIGH : lv };
     return out;
   }
   G.levels = levels;
+  const sealedY = () => (flag('short_way') ? 0.26 : 0.4);   // 1.9.0: by the cistern you are back sooner: the water in the basement is lower
   // the [E] box on the MOUTH side of the open watertight door (the kit's door box is gone while the door stands open)
   let sealHit = null;
   function sealSpot() {
@@ -141,15 +147,18 @@ export function installStory(ext, G) {
     G.canTurn = (id) => {
       // 1.5.0 (3rd play test #11 「一つ手前の止水弁を使うと回す理由がないと言われる」): while she comes in the lesson every valve works
       if (G.gh && G.gh.mode === 'lesson') return true;
+      if (G.posts.get(id) && G.posts.get(id).def.gap) return true;
       if (id === 'K_LESSON') return done('T_GATE') ? true : W.valve_early;
       return done('T_POST') ? true : W.valve_early;
     };
     G.mouthShut = () => !door('D_P1').isOpen || (G.wt.D_P1 && G.wt.D_P1.open < 0.6);
     G.lampS = {}; for (const [id, e] of Object.entries(G.lampEntry)) G.lampS[id] = G.project(e.x, e.z).s;
+    G.setRoute('long');
     G.evS = EVENTS.map(([id, x, z, what]) => ({ id, s: G.project(x, z).s, what }));
     // the watertight doors: our own [E] (the handle), locked by the story
     ctx.lockDoor('D_P1', () => !done('T_BOUSUI') || done('T_SEAL'));
     ctx.lockDoor('D_GATE', () => !done('T_GATE'));
+    ctx.lockDoor('D_QN', () => !done('T_POST'), () => W.qn_wait);
     for (const id of ['D_P1', 'D_GATE']) { const it = door(id).mesh.userData.interact; it.kind = 'wtdoor'; }
     const d1 = door('D_P1'), hit = d1.mesh.clone(); hit.material = G.M.hidden; hit.position.z += 0.5; hit.userData = { interact: { kind: 'wtdoor', id: 'D_P1' } }; hit.name = 'sealhit:D_P1';
     ctx.world.group.add(hit); sealHit = hit;
@@ -197,7 +206,7 @@ export function installStory(ext, G) {
   }
   for (const n of [1, 2, 3, 4]) ext.registerTask(`T_LAMP${n}`, {
     run: async () => { ctx.sound('noise', 'tap'); G.lampOn(`S_LAMP${n}`); return true; },
-    onDone: () => { say('lamp_done', 3); if (n === 1) later(() => radio('radio1'), 9000); },
+    onDone: () => { say(n === 1 ? 'lamp_done' : `lamp${n}_done`, 4); if (n === 1) later(() => radio('radio1'), 9000); },
   });
   ext.registerTask('T_GATE', {
     canStart: () => (!flag('gate_seen') ? W.gate_look : G.gh.mode === 'gate' ? W.gate_wait : true),
@@ -256,36 +265,40 @@ export function installStory(ext, G) {
     ctx.setLight(false); G.lightOut = true; ctx.sound('stinger'); ctx.fx && ctx.fx.spook && ctx.fx.spook(1);
     G.tankGlow.i = 1.6;
     // 1.6.0 (#11): the pipes burst as she rises: streams fall into the passage and the water comes up (one level everywhere it joins)
-    for (const r of [...PASS_W, ...PASS_E]) G.setWater(r, FLOOD, { sec: 16, from: W_LV });
+    for (const r of [...PASS_W, ...PASS_E, ...PASS_Q]) G.setWater(r, FLOOD, { sec: 16, from: W_LV });
     if (G.pourFrom) for (const [x, z, r] of [[8.9, -92, 'P5'], [-17.6, -61, 'P3'], [-17.6, -74, 'P3'], [2.6, -20, 'P1'], [-9, -81.8, 'P4A']]) G.pourFrom(x, z, r, 16);
     apply();
     { const d = door('D_END'); if (d && !d.isOpen) d.open(); }   // the way out stands open (she pushed it as she rose)
     takeSnap(); chaseFrom(0, 5.0);   // 5 s: time to turn, see what rises out of the tank, and still run
-    ctx.checkpoint = { x: 9, z: -106.4, yaw: 0, floor: 0 };
+    G.cp = null; ctx.checkpoint = CP_START;
     if (ctx.lookTo) ctx.lookTo({ x: 6.9, y: ctx.world.floorY(0) + 1.3, z: -104 }, { sec: 1.6 });   // #20: you see her rise, every time
     say('chase_go', 7);
     later(() => { if (ctx.controlHint) ctx.controlHint('run', { why: 'ここからは走れる。', once: false }); }, 1800);
     later(() => { if (G.lightOut) { say('chase_dark', 5); if (ctx.controlHint) ctx.controlHint('light', { why: '懐中電灯が消えた。', text: '叩いてつけ直す', once: false }); } }, 3400);
   }
+  // 1.9.0: the checkpoint is the last one passed, on either way (G.cp, saved; a save of 1.8 has only the flags of the long way)
+  const setCp = (key, line) => { if (flag(`cp_${key}`)) return; setFlag(`cp_${key}`); G.cp = key; ctx.checkpoint = CPS[key]; takeSnap(); if (line) say(line, 2.5); };
+  const cpKey = () => G.cp || (flag('cp_mid') ? 'mid' : flag('cp_gate') ? 'gate' : null);
+  /** where she comes up after a death or a load: behind you on your way; in the back passage of the cistern at its mouth */
+  const behindYou = () => { G.syncRoute(); const c = cam(), r = ctx.world.roomAt(c.x, c.z), ps = G.project(c.x, c.z).s; return !cpKey() && r === 'HYOHON' ? 0 : r === 'Q3' ? G.project(4.6, -51.6).s : Math.max(0, ps - 16); };
   function resumeChase() {
-    const ps = G.project(cam().x, cam().z).s;
-    if (done('T_JAR') && !done('T_ESCAPE')) ctx.checkpoint = flag('cp_mid') ? CP_MID : flag('cp_gate') ? CP_GATE : { x: 9, z: -106.4, yaw: 0, floor: 0 };   // #23
-    if (done('T_JAR') && !done('T_ESCAPE')) { takeSnap(); chaseFrom(flag('cp_mid') || flag('cp_gate') ? Math.max(0, ps - 16) : 0, 4.0); }
+    if (done('T_JAR') && !done('T_ESCAPE')) ctx.checkpoint = CPS[cpKey()] || CP_START;   // #23
+    if (done('T_JAR') && !done('T_ESCAPE')) { takeSnap(); chaseFrom(cpKey() ? behindYou() : 0, 4.0); }
     else if (done('T_ESCAPE') && !done('T_SEAL')) chaseFrom(G.mouthS - 14, 1.5);
   }
   ext.on('player:respawn', () => {
     if (done('T_JAR') && !done('T_ESCAPE') && snap) {
       if (ctx.fp && ctx.state.room !== 'P2') ctx.fp.crouching = false;   // back on your feet to run
       for (const [id, v] of Object.entries(snap.posts)) G.setPost(id, v >= 0, Math.max(0, v));
-      const ps = G.project(cam().x, cam().z).s;
-      chaseFrom(flag('cp_mid') || flag('cp_gate') ? Math.max(0, ps - 16) : 0, 4.0);   // back at the cabinet she rises again behind you (4 s to get going)
+      qtCalm(true);
+      chaseFrom(cpKey() ? behindYou() : 0, 4.0);   // back at the cabinet she rises again behind you (4 s to get going)
     } else if (done('T_ESCAPE') && !done('T_SEAL')) { for (const P of G.posts.values()) G.setPost(P.def.id, false); chaseFrom(G.mouthS - 14, 1.5); }
     if (G.gh.mode === 'lesson') G.ghostStop();
     if (done('T_LEDGER') && !done('T_THINK')) { G.wrong = 0; apply(); }
   });
   ext.registerTask('T_SEAL', {
     run: async () => { const d = door('D_P1'); G.spinWheel('D_P1', 1.6); d.close(); G.ghostStop(); ctx.answer(W.seal_shut, 2.5); return true; },   // 1.6.0 (#9): the slab's own grind and clank (hospital.js)
-    onDone: () => { for (const P of G.posts.values()) G.setPost(P.def.id, false); for (const r of [...B1W, 'PUMP', 'JIMU', 'REIAN']) G.setWater(r, 0.4, { sec: 10 }); if (G.gurgle) G.gurgle({ x: 6, y: 0.1, z: 7.5 }, 6); apply(); later(async () => { await talk('seal_done', '防水扉'); say('rescue_go', 4); }, 600); },
+    onDone: () => { for (const P of G.posts.values()) G.setPost(P.def.id, false); for (const r of [...B1W, 'PUMP', 'JIMU', 'REIAN']) G.setWater(r, sealedY(), { sec: 10 }); if (G.gurgle) G.gurgle({ x: 6, y: 0.1, z: 7.5 }, 6); apply(); later(async () => { await talk('seal_done', '防水扉'); say('rescue_go', 4); }, 600); },
   });
   ext.registerTask('T_RESCUE', {
     canStart: () => (done('T_SEAL') ? true : done('T_GEN') ? W.pump_ok : W.pump_early),
@@ -331,7 +344,7 @@ export function installStory(ext, G) {
     await talk(named ? 'return_name' : 'return_plain', '床の排水口');
     removeItem('JAR'); setFlag('returned'); if (named) setFlag('called');
     return true;
-  }, onDone: () => apply() });
+  }, onDone: () => { apply(); if (has('REN_PHONE')) later(() => say('ren_go', 7), 6000); } });
   ext.registerTask('T_END', {
     canStart: () => (!has('HEARSE_KEY') ? W.hearse_locked : !done('T_RETURN') ? W.hearse_jar : true),
     run: async () => {
@@ -341,10 +354,21 @@ export function installStory(ext, G) {
       return true;
     },
   });
+  // 1.9.0: 蓮's phone to 黒木 (the fourth ending): what he wanted to know was never in the jar
+  ext.registerTask('T_REN', {
+    canStart: () => (has('REN_PHONE') ? true : W.ren_none),
+    run: async () => {
+      const v = await ctx.choose({ who: '私', title: '鎖の扉', text: '瓶は、早苗さんに返した。黒木さんに渡せるのは、蓮さんの携帯だけだ。\n渡せば、蓮さんが地下で何を見たのか、黒木さんにも分かる。', options: [{ id: 'no', label: 'まだ渡さない' }, { id: 'ren', label: '蓮さんの携帯を渡す', primary: true }] });
+      if (v !== 'ren') { if (v) ans('give_wait'); return false; }
+      ctx.sound('noise', 'rattle'); await talk('ren', '鎖の扉');
+      ctx.sound('noise', 'rattle'); removeItem('REN_PHONE'); setFlag('end_ren'); ctx.checkEndings();
+      return true;
+    },
+  });
   ext.registerTask('T_GIVE', {
     canStart: () => (has('JAR') ? true : W.give_nojar),
     run: async () => {
-      const v = await ctx.choose({ who: '私', title: '鎖の扉', text: `瓶を黒木さんに渡せば、鎖は外される。携帯も返ってくる。${done('T_THINK') ? '\n渡した瓶は、もう早苗さんに返せない。早苗さんは、瓶を持つ者を追いかける。' : '\n（この瓶が誰のものか、まだ分からない。地下の病理事務室に、鍵のかかった棚があった。）'}`, options: [{ id: 'no', label: 'まだ渡さない' }, { id: 'give', label: '瓶を黒木さんに渡す', primary: !done('T_THINK') }] });
+      const v = await ctx.choose({ who: '私', title: '鎖の扉', text: `瓶を黒木さんに渡せば、鎖は外される。携帯も返ってくる。${done('T_THINK') ? '\n渡した瓶は、もう早苗さんに返せない。早苗さんは、瓶を持つ者を追いかける。' : '\n（この瓶が誰のものか、まだ分からない。地下の病理事務室に、鍵のかかった棚があった。）'}${has('REN_PHONE') ? '\n蓮さんの携帯も持っている。瓶を返したあとでも、携帯だけを渡しに来られる。' : ''}`, options: [{ id: 'no', label: 'まだ渡さない' }, { id: 'give', label: '瓶を黒木さんに渡す', primary: !done('T_THINK') }] });
       if (v !== 'give') { if (v) ans('give_wait'); return false; }
       await talk('give', '鎖の扉');
       removeItem('JAR'); setFlag('end_give'); ctx.checkEndings();
@@ -357,7 +381,36 @@ export function installStory(ext, G) {
   });
 
   // ---------------- rooms ----------------
-  ext.on('player:room', ({ to }) => {
+  // the water of the cistern goes back to the level of the passage (you left it, or begin again)
+  const qtCalm = (snap) => { G.qtRise = false; G.qtWarn = 0; G.setWater('QT', done('T_JAR') ? FLOOD : W_LV, snap ? {} : { sec: 8 }); };
+  ext.registerInteract('boltdoor', {
+    prompt: () => (ctx.state.room === 'Q3' ? '[E] 閂（かんぬき）を外す' : '[E] 鉄の扉（貯水槽）'),
+    run: () => {
+      if (ctx.state.room !== 'Q3') { ctx.sound('noise', 'rattle'); ans('qs_locked'); return; }
+      setFlag('qs_open'); G.boltSync(); ctx.sound('noise', 'rattle'); ctx.sound('noise', 'thud'); door('D_QS').open();
+      tryDone('T_SQ3'); say(G.gh.mode === 'chase' ? 'qs_open_run' : 'qs_open', 5); ctx.save();
+    },
+  });
+  /** every frame in the cistern: the moments of the first visit, the warnings as the water rises, a chamber that fills while you are in it */
+  function cistern(c) {
+    const P = G.gapAt(c.x, c.z);
+    if (P && !G.gapDry(P)) {
+      if (G.gh.mode === 'chase') { caught(); return; }
+      const d = P.def, e = d.along === 'z' ? Math.sign(c.z - d.z) || 1 : Math.sign(c.x - d.x) || 1, r = d.gap / 2 + 0.45;   // out at the end nearest to you
+      if (d.along === 'z') { c.z = d.z + e * r; c.x = d.x; } else { c.x = d.x + e * r; c.z = d.z; }
+      ctx.sound('noise', 'splash'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.6); say('qt_wash', 4); return;
+    }
+    if (G.gh.mode === 'chase' && G.qtRise) {
+      const y = (G.waterYAt(4.6, -63) ?? 0) - ctx.world.floorY(0), n = y > 0.655 ? 2 : y > 0.585 ? 1 : 0;
+      if (n > (G.qtWarn || 0)) { G.qtWarn = n; say(n === 2 ? 'qt_over' : 'qt_rise', n === 2 ? 3 : 5); ctx.sound(n === 2 ? 'stinger' : 'glitch'); }
+      return;
+    }
+    if (done('T_JAR')) return;
+    if (!flag('qt_gap') && c.z > -72.2) { setFlag('qt_gap'); say('qt_gap', 7); }
+    if (!flag('qt_pass') && G.posts.get('K_QA').on && c.z > -70.8 && G.gh.mode === 'off') { setFlag('qt_pass'); G.ghostStart('pass', 0); noise('splash', { x: 6.2, y: 0.4, z: -72 }, 2); voice('whisper1'); later(() => say('qt_pass', 5), 4600); }
+    if (!flag('ren_where') && !has('REN_PHONE') && c.z > -65.6 && c.x > 3.9) { setFlag('ren_where'); later(() => say('ren_where', 8), flag('qt_pass') ? 2500 : 0); }
+  }
+  ext.on('player:room', ({ to, from }) => {
     if (!ctx) return;
     if (to === 'B_STAIR' && done('T_KARTE') && !done('T_KAIDAN')) { ctx.completeTask('T_KAIDAN'); apply(); later(() => talk('down', '地下').then(() => say('down_go', 6)), 500); }
     if (to === 'B_ROKA' && done('T_KAIDAN') && !flag('hina_pump')) { setFlag('hina_pump'); apply(); }
@@ -367,8 +420,17 @@ export function installStory(ext, G) {
       G.gh.s = Math.min(G.gh.s, G.mouthS - 12); G.gh.lunge = 99; sealSpot();
       talk('top', '防水扉').then(() => { if (!done('T_SEAL')) say('seal_go', 5); });
     }
-    if (to === 'PUMP' && done('T_SEAL') && !done('T_RESCUE') && !flag('rescue_in')) { setFlag('rescue_in'); later(() => talk('rescue_in', 'ポンプ室'), 300); }
-    if (to === 'P4A' && G.gh.mode === 'chase' && !flag('cp_gate')) { setFlag('cp_gate'); ctx.checkpoint = CP_GATE; takeSnap(); }
+    if (to === 'PUMP' && done('T_SEAL') && !done('T_RESCUE') && !flag('rescue_in')) { setFlag('rescue_in'); later(() => talk(flag('short_way') ? 'rescue_in_short' : 'rescue_in', 'ポンプ室'), 300); }
+    if (G.gh.mode === 'chase') {
+      if (to === 'P4A') setCp('gate');
+      if (to === 'P4B' && !G.forkSaid) { G.forkSaid = true; later(() => { if (G.gh.mode === 'chase') say(flag('qs_open') ? 'chase_fork_open' : 'chase_fork', 8); }, 500); }
+      if (to === 'Q1') setCp('q1');
+      if (to === 'QT') { G.qtRise = true; G.setWater('QT', QT_HIGH, { sec: QT_SEC * (ctx.calm ? 1.5 : 1) }); if (!G.qtSaid) { G.qtSaid = true; later(() => { if (G.gh.mode === 'chase') say('qt_chase', 8); }, 1800); } }
+      if (to === 'Q3') setCp('q3');
+    }
+    if (to !== 'QT' && G.qtRise) qtCalm();
+    if ((to === 'P2' || to === 'P1') && from === 'Q3' && done('T_JAR') && !done('T_ESCAPE')) setFlag('short_way');
+    if (to === 'QT' && !done('T_JAR') && !flag('qt_seen')) { setFlag('qt_seen'); say('qt_in', 5); }
   });
   ext.on('thing:look', ({ id }) => { if (id === 'HY_TAPE') { ctx.sound('noise', 'tap'); later(() => ctx.talk('tape', { title: 'カセットテープ「口述　九月」' }), 600); } });   // 1.5.0 (#10)
   ext.on('thing:look', ({ id }) => { if (id === 'GEN_DOOR' && done('T_FRONT') && !has('JAR') && !done('T_GIVE') && !done('T_RETURN')) ctx.talk('kuroki_wait', { title: '鎖の扉' }); else if (id === 'GEN_DOOR' && done('T_FRONT')) ans('front_again'); });   // 1.2.0 (#9): 黒木 answers at the door, face and all
@@ -411,10 +473,12 @@ export function installStory(ext, G) {
     }
     holdBeat(dt, c);
     if (peek > 0) { peek -= dt; if (peek <= 0 && G.gh.mode === 'peek') G.ghostFade(); }
+    if (room === 'QT') cistern(c);
+    if (room === 'P4B' && done('T_POST') && !done('T_JAR') && !flag('qn_see') && Math.abs(c.x - 4.6) < 2) { setFlag('qn_see'); say('qn_see', 6); }
     if (ctx.floor === 0) {
       const me = G.project(c.x, c.z);
       // the way in: a moment every few metres
-      if (done('T_LAMP1') && !done('T_JAR') && me.d < 3) for (const e of G.evS) if (!G.ev.includes(e.id) && me.s < e.s && e.s - me.s < 2.5) { G.ev.push(e.id); moment(e.what); break; }
+      if (done('T_LAMP1') && !done('T_JAR') && me.d < 3 && G.routeKind === 'long') for (const e of G.evS) if (!G.ev.includes(e.id) && me.s < e.s && e.s - me.s < 2.5) { G.ev.push(e.id); moment(e.what); break; }
       // the window of the second watertight door, the lesson
       if (room === 'P4A' && done('T_LAMP3') && !flag('gate_seen') && c.x > -10.5 && G.gh.mode === 'off') gateScene();
       if (room === 'P4B' && done('T_GATE') && !done('T_POST') && G.gh.mode === 'off' && c.x > -2.6) lessonStart(false);
@@ -422,7 +486,7 @@ export function installStory(ext, G) {
       // a checkpoint at the mouth of the low passage on the way back
       // before the low passage: you crawl there; a valve behind you first
       if (G.gh.mode === 'chase' && room === 'P3' && c.z > -52 && !G.lowWarned) { G.lowWarned = true; say('chase_low', 6); }
-      if (G.gh.mode === 'chase' && (room === 'P2' || room === 'P3') && c.z > -43.4 && c.x > -17.4 && !flag('cp_mid')) { setFlag('cp_mid'); ctx.checkpoint = CP_MID; takeSnap(); say('cp_mid', 2.5); }
+      if (G.gh.mode === 'chase' && (room === 'P2' || room === 'P3') && c.z > -43.4 && c.x > -17.4 && c.x < 0) setCp('mid', 'cp_mid');
     }
   }
   const noise = (name, pos, n) => ctx.audio && ctx.audio.noise && ctx.audio.noise(name, { pos, n });
@@ -456,7 +520,7 @@ export function installStory(ext, G) {
   function radio(key) { const L = (ctx.data.talk[key] || [])[0]; if (!L) return; ctx.sound('pickupPhone'); if (L.voice && ctx.voiceLine) ctx.voiceLine(L.voice, 'phone', { prio: 'story' }); ctx.ui.say(`<span class="who">ひなた（無線）</span>${L.text}`, 6); }
 
   ext.registerPersist('story', {
-    serialize: () => ({ ev: G.ev, lampsOut: G.lampsOut, lightOut: !!G.lightOut, wrong: G.wrong || 0 }),
-    restore: (s) => { if (!s) return; G.ev = s.ev || []; G.lampsOut = s.lampsOut || []; G.lightOut = !!s.lightOut; G.wrong = s.wrong || 0; apply(true); },
+    serialize: () => ({ ev: G.ev, lampsOut: G.lampsOut, lightOut: !!G.lightOut, wrong: G.wrong || 0, cp: G.cp || null }),
+    restore: (s) => { if (!s) return; G.ev = s.ev || []; G.lampsOut = s.lampsOut || []; G.lightOut = !!s.lightOut; G.wrong = s.wrong || 0; G.cp = s.cp || null; apply(true); },
   });
 }

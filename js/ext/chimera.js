@@ -14,6 +14,7 @@
 // feet out of the water: she loses you and falls back.
 import * as THREE from 'three';
 import { buildChimera } from './people.js';
+import { TANK } from './cistern.js';
 
 // 1.2.0 (#24 「敵の動きが早すぎる」): 2.5 m/s (you run 3.8), and only 2.0 for the first 15 s of the chase (time to understand what is behind you)
 export const SPEED = { walk: 2.5, start: 2.0, lesson: 1.3, gate: 1.3 };
@@ -44,7 +45,8 @@ export function installChimera(ext, G) {
   G.CRAWL_POSE = { down: 0, pitch: 0.25, head: -0.4, arm: -1.3, squash: 0.55 };   // 1.8.0 (#5): the photo version crawls low - squashed to 55 % (under the 1.2 m ceiling), hunched, head and arms forward (tipping from the hips sank the trunk under the water)
   G.routeAt = (s) => at(s);
   // how fast she can go at s: the low pipes (P2) hold her back
-  const slowAt = (s) => { const p = at(s), r = ctx.world.roomAt(p.x, p.z); return r === 'P2' ? 0.3 : 1; };   // 0.9 m/s: a little slower than you crouching (1.1)
+  const lowAt = (x, z) => ctx.world.roomAt(x, z) === 'P2' && x < 1.4;   // 1.9.0: under the low pipes only (the east end of P2 is full height)
+  const slowAt = (s) => { const p = at(s); return lowAt(p.x, p.z) ? 0.3 : 1; };   // 0.9 m/s: a little slower than you crouching (1.1)
   /** the dry bands and shut doors between her and the player (their s), nearest first */
   const DOOR_GAP = 0.8;
   function blockers(from, to) {
@@ -83,8 +85,8 @@ export function installChimera(ext, G) {
     key.position.set(x - dx * 0.8, y0 + 0.55, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 3.4) * ripple;
   }
   G.herLights = () => ({ rim: glow && { i: glow.intensity, d: glow.distance, p: glow.position.toArray() }, key: key && { i: key.intensity, d: key.distance, p: key.position.toArray() } });
-  G.ghostStart = (mode, s, o = {}) => { H.dive = 0; H.diveThen = null; H.crawlIn = false; H.crawling = false; H.dir = 1; H.ct = 0; H.retreat = 0; H.lurched = false; H.bang = 0; H.anim = null; H.aheadDone = false; H.mode = mode; H.s = s; H.wait = o.wait || 0; H.lunge = 9; H.t = 0; H.pressT = 0; H.sunk = 0; H.sinkAnim = 0; H.hiddenT = 0; H.rise = o.rise || 0; H.fade = 0; H.speed = o.speed; H.onStop = o.onStop || null; H.onCatch = o.onCatch || null; H.stopAt = o.stopAt ?? null; };
-  G.ghostStop = () => { H.mode = 'off'; H.dive = 0; H.diveThen = null; H.retreat = 0; H.sunk = 0; H.sinkAnim = 0; if (fig) fig.root.visible = false; if (glow) lit(0); for (const P of G.posts.values()) P.press = false; };
+  G.ghostStart = (mode, s, o = {}) => { H.dive = 0; H.diveThen = null; H.crawlIn = false; H.crawling = false; H.dir = 1; H.ct = 0; H.retreat = 0; H.lurched = false; H.bang = 0; H.anim = null; H.aheadDone = false; H.mode = mode; H.s = s; H.wait = o.wait || 0; H.lunge = 9; H.t = 0; H.pressT = 0; H.sunk = 0; H.sinkAnim = 0; H.hiddenT = 0; H.rise = o.rise || 0; H.fade = 0; H.speed = o.speed; H.onStop = o.onStop || null; H.onCatch = o.onCatch || null; H.stopAt = o.stopAt ?? null; H.swim = null; if (fig) fig.root.rotation.set(0, 0, 0, 'XYZ'); };
+  G.ghostStop = () => { H.mode = 'off'; if (H.swim) { H.swim = null; if (fig) fig.root.rotation.set(0, 0, 0, 'XYZ'); } H.dive = 0; H.diveThen = null; H.retreat = 0; H.sunk = 0; H.sinkAnim = 0; if (fig) fig.root.visible = false; if (glow) lit(0); for (const P of G.posts.values()) P.press = false; };
   G.ghostFade = () => diveOut(gone);
   // 1.8.0 (2026-11-27 /dot-fps #1 「最初にモンスターが出た時に後ろに戻っていくような動作をする場合があります。水の中に消えていく演出に」):
   // whenever she leaves a scene (the crossing, the window of the second door, the lesson, a peek, losing you in a locker, going ahead of
@@ -139,7 +141,7 @@ export function installChimera(ext, G) {
   // water under her: she goes down and comes back up behind the band. Further past it the dry band is behind her; story.js says so.
   ext.on('minase:valve', ({ id }) => {
     if (H.mode !== 'chase' || H.sunk > 0) return;
-    const P = G.posts.get(id); if (!P) return;
+    const P = G.posts.get(id); if (!P || P.def.gap) return;   // 1.9.0: the cistern's valves have their own rule (swimStep)
     const vs = P.s ?? (P.s = project(P.def.x, P.def.z).s);
     const cam = ctx.camera.position, ps = project(cam.x, cam.z).s;
     if (H.s > vs - 1.6 && H.s < vs + 5 && ps > H.s) { sinkFor(4, vs - 5); ext.emit('minase:ghost-sank', { id, on: true }); }
@@ -204,8 +206,9 @@ export function installChimera(ext, G) {
     for (const P of G.posts.values()) P.press = false;
     if (H.mode === 'off' || ctx.floor !== 0) { fig.root.visible = false; lit(0); return; }
     if (!active) return;
-    const cam = ctx.camera.position, me = project(cam.x, cam.z), ps = me.s;
-    const vis = H.wait <= 0;
+    const cam = ctx.camera.position;
+    G.syncRoute();
+    const me = project(cam.x, cam.z), ps = me.s;
     if (H.wait > 0) { H.wait -= dt; }
     // sinking away (drained, the lesson over, lost you)
     if (H.fade > 0) { H.fade += dt; if (H.fade > 1.4) { const m = H.mode; G.ghostStop(); ext.emit('minase:ghost-gone', { mode: m }); return; } }
@@ -225,6 +228,9 @@ export function installChimera(ext, G) {
       return;
     }
     if (H.mode === 'cross') { crossStep(dt, cam); return; }
+    if (H.mode === 'pass') { passStep(dt); return; }
+    if (H.mode === 'chase' && G.inTank(cam.x, cam.z)) { swimStep(dt, cam, ps); return; }
+    if (H.swim) { swimEnd(ps); return; }
     if (H.retreat > 0) { retreatStep(dt, ps); return; }
     if (H.dir === -1 && H.mode === 'chase') { aheadStep(dt, ps); if (H.wait <= 0) placeFig(dt, ps); else { fig.root.visible = false; lit(0); } return; }
     if (H.rise > 0) { H.rise -= dt; }
@@ -266,7 +272,7 @@ export function installChimera(ext, G) {
         // 1.8.0 (2026-11-27 /dot-fps #5 「しゃがみ通路の途中で背後から追いかけてくるように」): partway into the low passage she comes in after
         // you - the water at its mouth behind you splashes and knocks (the warning), she comes up 7 m behind you and crawls after you under the
         // pipes at 0.9 m/s (slowAt P2 x0.3). You crawl at 1.1 m/s, so keep going and she never reaches you; stop and she does
-        if (chase && !H.crawlIn && cam.x > CRAWL_IN.x && ctx.world.roomAt(cam.x, cam.z) === 'P2' && ps - H.s > CRAWL_IN.gap && !bl.length) {
+        if (chase && !H.crawlIn && cam.x > CRAWL_IN.x && cam.x < 1.4 && ctx.world.roomAt(cam.x, cam.z) === 'P2' && ps - H.s > CRAWL_IN.gap && !bl.length) {
           H.crawlIn = true; H.s = Math.max(H.s, ps - CRAWL_IN.behind); H.rise = 1.4; H.lunge = 12;
           const q = at(H.s); if (ctx.audio && ctx.audio.noise) { ctx.audio.noise('splash', { pos: { x: q.x, y: 0.3, z: q.z }, n: 3, gain: 1.5 }); ctx.audio.noise('knock', { pos: { x: q.x, y: 0.9, z: q.z }, n: 2, gap: 0.16, gain: 1.3 }); }
           ctx.sound('glitch'); H.flare = 0.9;
@@ -301,7 +307,7 @@ export function installChimera(ext, G) {
     fig.root.rotation.y = p.yaw + (H.dir === -1 ? Math.PI : 0);
     // 1.8.0 (#5): under the low pipes of P2 she goes down on all fours (the dot version plays its crawl frames on H.crawling); the photo
     // version squashes her low and hunched (G.CRAWL_POSE), head and arms reaching along the passage
-    H.crawling = ctx.world.roomAt(p.x, p.z) === 'P2';
+    H.crawling = lowAt(p.x, p.z);
     H.crawlK = (H.crawlK || 0) + ((H.crawling ? 1 : 0) - (H.crawlK || 0)) * Math.min(1, dt * 4);
     if (H.crawlK > 0.01 && !fig.dotFrames) { const C = G.CRAWL_POSE; fig.root.position.y -= C.down * H.crawlK; fig.root.scale.y = (fig.pulsedAt === T ? fig.root.scale.y : 1.12) * (1 - (1 - C.squash) * H.crawlK); fig.body.rotation.x += C.pitch * H.crawlK; fig.head.rotation.x += C.head * H.crawlK; }
     fig.body.rotation.z = Math.sin(T * 2.4) * 0.06; fig.head.rotation.z = 0.35 + Math.sin(T * 0.9) * 0.12;
@@ -331,6 +337,115 @@ export function installChimera(ext, G) {
     // the valve it read as walking backward)
     if (t > 1.6) { H.retreat = 0; H.lurched = false; diveOut(gone); }
   }
+  // ---- 1.9.0: the cistern ----
+  // She swims beside the walkway, a long back just under the surface, at your pace. The walkway is out of the water: she cannot reach you
+  // there. A drained chamber she cannot cross: she stands up at its weir and presses (the water seeps back faster). What ends it is the water:
+  // it rises from the moment you are on the walkway (story.js), and once it stands over the grating she comes up onto it.
+  const SWIM = { x: 6.9, speed: 2.8, first: 1.6 };
+  function swimIn(cam) {
+    H.swim = { x: SWIM.x, z: cam.z < -63 ? TANK.z0 + 0.9 : TANK.z1 - 0.9, yaw: 0, up: 0, t: -SWIM.first, still: 0, last: [cam.x, cam.z], slap: 0 };
+    H.sunk = 0; H.sinkAnim = 0; H.dive = 0; H.diveThen = null; H.dir = 1; H.wait = 0; H.rise = 0; H.pressing = false; H.hiddenT = 0; H.aheadDone = true;
+    ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: H.swim.x, y: 0.4, z: H.swim.z }, n: 3, gain: 1.4 });
+    ext.emit('minase:swim', { on: true });
+  }
+  function swimPose(S, dt, wy, up) {
+    // along the surface: prone, the head and the back breaking it; up: standing in the water to the waist
+    const k = S.up += (up - S.up) * Math.min(1, dt * 3.2), y0 = ctx.world.floorY(0);
+    const bob = Math.sin(T * 2.1) * 0.05;
+    fig.root.visible = true;
+    fig.root.rotation.set((1 - k) * 1.32, S.yaw, 0, 'YXZ');
+    fig.root.position.set(S.x - Math.sin(S.yaw) * (1 - k) * 0.9, (1 - k) * (wy - 0.34 + bob) + k * (y0 + 0.15), S.z - Math.cos(S.yaw) * (1 - k) * 0.9);
+    fig.body.rotation.z = Math.sin(T * 2.6) * 0.12 * (1 - k) + Math.sin(T * 2.4) * 0.06 * k;
+    for (const [i, a] of fig.arms.entries()) { const want = k > 0.5 ? -1.5 + Math.sin(T * 5 + i * 1.7) * 0.35 : -2.4 + Math.sin(T * 3.2 + i * Math.PI) * 0.7; a.rotation.x += (want - a.rotation.x) * Math.min(1, dt * 5); }
+    for (const m of fig.mist) m.material.opacity = 0.25 * k;
+    lit(0.55 + 0.45 * k, S.x, S.z);
+    S.wake = (S.wake || 0) - dt; if (S.wake <= 0 && G.wake) { S.wake = 0.28; G.wake(S.x + (Math.random() - 0.5) * 0.5, wy, S.z + (Math.random() - 0.5) * 0.5, true); }
+  }
+  function swimStep(dt, cam, ps) {
+    if (!H.swim) swimIn(cam);
+    const S = H.swim, wy = (G.waterYAt && G.waterYAt(4.6, cam.z)) ?? ctx.world.floorY(0) + 0.46;
+    S.t += dt; if (S.t < 0) { fig.root.visible = false; lit(0); return; }
+    const A = G.posts.get('K_QA'), B = G.posts.get('K_QB'), C = G.posts.get('K_QC');
+    const over = wy - ctx.world.floorY(0) >= TANK.over;
+    const branch = cam.x < TANK.x - TANK.half - 0.1;
+    // where she wants to be: beside you, east of the walkway; west of it, below the branch, when you are out on it
+    let tx = branch ? 3.2 : SWIM.x - (S.up > 0.3 ? 0.8 : 0), tz = branch ? TANK.islandZ + 1.75 : cam.z - 0.4;
+    if (over) { tx = cam.x; tz = cam.z; }
+    let held = null;
+    for (const P of [A, B]) if (P.on && G.gapDry(P)) {
+      const lo = P.def.z - P.def.gap / 2 - 0.55, hi = P.def.z + P.def.gap / 2 + 0.55;
+      if (S.z <= P.def.z && tz > lo) { tz = lo; held = P; } else if (S.z > P.def.z && tz < hi) { tz = hi; held = P; }
+    }
+    if (held && Math.abs(S.z - tz) < 0.5) tx = cam.x > TANK.x ? 6.0 : 5.9;   // at the weir, as near the walkway as the water lets her
+    const dx = tx - S.x, dz = tz - S.z, d = Math.hypot(dx, dz), v = Math.min(d, SWIM.speed * (ctx.calm ? 0.85 : 1) * dt);
+    if (d > 0.02) { S.x += (dx / d) * v; S.z += (dz / d) * v; }
+    const near = Math.hypot(cam.x - S.x, cam.z - S.z), face = near < 4 || d < 0.6 ? Math.atan2(cam.x - S.x, cam.z - S.z) : Math.atan2(dx, dz);
+    let dy = face - S.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); S.yaw += dy * Math.min(1, dt * 3);
+    // pressing at the weir of the chamber you are crossing (or the one to the platform)
+    const press = (held && near < 5.5 ? held : null) || (branch && C.on && Math.hypot(S.x - C.def.x, S.z - C.def.z) < 2.6 ? C : null);
+    if (press) press.press = true;
+    // you stand still on the walkway: she comes up at the rail and strikes it (she cannot reach over it)
+    if (Math.hypot(cam.x - S.last[0], cam.z - S.last[1]) > 0.25) { S.last = [cam.x, cam.z]; S.still = 0; } else S.still += dt;
+    const up = over || press || (S.still > 2.2 && near < 3.2) ? 1 : 0;
+    swimPose(S, dt, wy, up);
+    if (up) { S.slap -= dt; if (S.slap <= 0) { S.slap = press ? 1.5 : 1.1; H.flare = 0.6; if (ctx.audio && ctx.audio.noise) { ctx.audio.noise('knock', { pos: { x: S.x - 0.6, y: 1.0, z: S.z }, n: 2, gap: 0.12, gain: 1.6 }); ctx.audio.noise('splash', { pos: { x: S.x, y: 0.5, z: S.z }, n: 2, gain: 1.1 }); } if (near < 3 && ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); } }
+    if (H.flare > 0) H.flare = Math.max(0, H.flare - dt * 1.6);
+    const k = Math.max(0, Math.min(1, 1 - near / 9)), prev = ctx.fxState || {};
+    ctx.fxState = { ...prev, danger: Math.max(prev.danger || 0, k * 0.6 + (H.flare || 0) * 0.3), mist: Math.max(prev.mist || 0, k * 0.3) };
+    H.s = Math.max(0, Math.min(ps - 1.5, project(4.6, S.z).s));
+    if (over && near < 1.25 && H.onCatch) { const f = H.onCatch; f(); }
+  }
+  /** you are off the walkway again: she comes up behind you (the back passage), or a way behind (you turned back) */
+  function swimEnd(ps) {
+    H.swim = null; fig.root.rotation.set(0, 0, 0, 'XYZ'); fig.root.visible = false; lit(0);
+    const cam = ctx.camera.position, out = cam.z > TANK.z1 - 0.5, b = G.posts.get('K_QB');
+    H.s = out ? project(4.6, TANK.z1 + 0.5).s : Math.max(0, ps - 12); H.wait = (out ? (ctx.state.flags.includes('qs_open') ? 1.8 : 3.2) : 3) + (out && b.on ? 1.5 : 0); H.rise = 1.2; H.t = 16; H.lunge = 8;
+    const q = at(H.s); ctx.audio && ctx.audio.noise && ctx.audio.noise('splash', { pos: { x: q.x, y: 0.4, z: q.z }, n: 3, gain: 1.3 });
+    ext.emit('minase:swim', { on: false, out });
+  }
+  // before the jar: something long passes by the walkway, from behind you to the far end, once (nothing else)
+  function passStep(dt) {
+    const S = H.swim || (H.swim = { x: 6.2, z: TANK.z0 + 1.2, yaw: 0, up: 0, t: 0 }); S.t += dt;
+    const wy = (G.waterYAt && G.waterYAt(4.6, -63)) ?? ctx.world.floorY(0) + 0.42;
+    S.z += dt * 2.7; S.x = 6.2 + Math.sin(S.t * 0.9) * 0.35; S.yaw = Math.sin(S.t * 0.9 + 1.5) * 0.12;
+    swimPose(S, dt, wy - 0.06 - Math.max(0, S.t - 5) * 0.2, 0); lit(0.35, S.x, S.z);
+    if (S.z > TANK.z1 - 2.6) { H.swim = null; fig.root.rotation.set(0, 0, 0, 'XYZ'); gone(); }
+  }
+  // the two ways: the line she walks is the one you are on (the same up to D_QN and from the end of P1 on). Everything measured along it
+  // (valves, doors, lamps, the door at the end) is measured again when it changes; she keeps her place on the part both share, else she comes
+  // up a way behind you
+  G.routeKind = 'long';
+  let lines = null, shared = 0;
+  G.setRoute = (kind) => {
+    if (!lines || (kind === G.routeKind && route === lines[kind])) return;
+    const old = route, len0 = G.routeLen, s0 = H.s, had = old.length && H.mode !== 'off';
+    G.routeKind = kind; route = lines[kind];
+    cum = [0]; for (let i = 1; i < route.length; i++) cum.push(cum[i - 1] + v2(route[i - 1], route[i]));
+    G.routeLen = cum[cum.length - 1];
+    const on = (x, z) => { const q = project(x, z); return q.d < 1.3 ? q.s : -1e6; };
+    for (const P of G.posts.values()) P.s = on(P.def.x, P.def.z);
+    G.gateS = on(-4, -81.8); G.mouthS = on(2.6, -1.2);
+    G.aheadAt = kind === 'long' ? [on(-17.6, -72), on(-17.6, -64)] : null; G.aheadValveS = kind === 'long' ? on(-17.6, -60) : 0;
+    for (const [id, e] of Object.entries(G.lampEntry || {})) if (G.lampS) G.lampS[id] = on(e.x, e.z);
+    routeDoors = [];
+    for (const d of ctx.data.plan.doors || []) {
+      if (d.id === 'D_P1' || d.id === 'D_GATE' || (d.floor || 0) !== 0 || d.open || d.x == null) continue;
+      const pr = project(d.x, d.z), D = ctx.world.doors.get(d.id);
+      if (D && pr.d < 0.5) routeDoors.push({ d: D, s: pr.s, x: d.x, z: d.z });
+    }
+    G.routeDoors = routeDoors;
+    if (!had) return;
+    const tail = 41.2;   // from (2.6, -41.8) on
+    if (s0 <= shared) return;
+    if (len0 - s0 <= tail) { H.s = G.routeLen - (len0 - s0); return; }
+    const c = ctx.camera.position; H.dir = 1; H.s = Math.max(0, project(c.x, c.z).s - 14); H.wait = 2; H.rise = 1.2; H.sunk = 0; H.dive = 0; H.diveThen = null; H.pressing = false;
+  };
+  const SHORT = new Set(['Q1', 'QT', 'Q3']), LONG = new Set(['P3', 'P4A']);
+  G.syncRoute = () => {
+    if (ctx.floor !== 0) return;
+    const c = ctx.camera.position, r = ctx.world.roomAt(c.x, c.z);
+    if (SHORT.has(r)) G.setRoute('short'); else if (LONG.has(r) || (r === 'P2' && c.x < 1.4)) G.setRoute('long');
+  };
   // ---- 1.5.0 (#18): she comes up ahead of you ----
   function goAhead(ps) {
     // 1.8.1: far enough beyond the valve that a player wading there (3.0 m/s in the knee water) from where they are, plus 1.5 s to see and
@@ -389,20 +504,8 @@ export function installChimera(ext, G) {
 
   ext.on('game:ready', (c) => {
     ctx = c;
-    route = [[6.9, -104], ...ctx.data.water.route];
-    cum = [0]; for (let i = 1; i < route.length; i++) cum.push(cum[i - 1] + v2(route[i - 1], route[i]));
-    G.routeLen = cum[cum.length - 1];
-    G.gateS = project(-4, -81.8).s;
-    G.mouthS = project(2.6, -1.2).s;
-    G.aheadAt = [project(-17.6, -72).s, project(-17.6, -64).s];
-    G.aheadValveS = project(-17.6, -60).s;   // K_P3B: she always comes up beyond it, so it lies between you and her (the answer)
-    routeDoors = [];
-    for (const d of ctx.data.plan.doors || []) {
-      if (d.id === 'D_P1' || d.id === 'D_GATE' || (d.floor || 0) !== 0 || d.open) continue;
-      const pr = project(d.x, d.z), D = ctx.world.doors.get(d.id);
-      if (D && pr.d < 1.2) routeDoors.push({ d: D, s: pr.s, x: d.x, z: d.z });
-    }
-    G.routeDoors = routeDoors;
+    lines = { long: [[6.9, -104], ...ctx.data.water.route], short: [[6.9, -104], ...ctx.data.water.routeShort] };
+    G.routeKind = null; G.setRoute('long'); shared = project(4.6, -81.8).s;
     // 1.2.0 (#20) she lit the water round her (one warm light inside her, 12 m); 1.5.2: a cold rim behind her and a key from the water
     glow = new THREE.PointLight(0x9fbad0, 0, 4.2, 1.6); glow.name = 'mn-her-rim'; ctx.scene.add(glow);
     key = new THREE.PointLight(0x4f9c98, 0, 3.0, 1.3); key.name = 'mn-her-key'; ctx.scene.add(key);

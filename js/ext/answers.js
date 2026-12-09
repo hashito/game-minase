@@ -22,6 +22,7 @@ export function installAnswers(ext, G) {
       case 'T_THINK': return done('T_LEDGER') ? null : W.desk_early;
       case 'T_RETURN': return done('T_THINK') ? null : W.drain_wait;
       case 'T_END': return !has('HEARSE_KEY') ? W.hearse_locked : !done('T_RETURN') ? W.hearse_jar : null;
+      case 'T_REN': return has('REN_PHONE') ? null : W.ren_none;
       case 'T_GIVE': return has('JAR') ? null : W.give_nojar;
       case 'T_GEN': return null;
       default: return null;

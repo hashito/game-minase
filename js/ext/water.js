@@ -6,6 +6,7 @@
 //   - the clogged grates of the water passage (side quest) can be cleared: the water comes back more slowly afterwards.
 // The water returning is shown in the HUD (「水が戻るまで ■■■□」, top right) while a valve holds. Everything is built once at game:ready.
 import * as THREE from 'three';
+import { W } from './words.js';
 
 /** a drain grate seen from above: dark bars over black water (drawn on a canvas, no generated picture) */
 function grateTexture() {
@@ -39,7 +40,37 @@ export function installWater(ext, G) {
   const red = new THREE.MeshStandardMaterial({ color: 0x8a1d16, roughness: 0.55, metalness: 0.3 });
   const pipe = new THREE.MeshStandardMaterial({ color: 0x3c3f3d, roughness: 0.7, metalness: 0.5 });
   let grateM = null;
+  // 1.9.0: a valve of the cistern: it empties the chamber the walkway lies sunk in (def.gap m along the way). A red wheel on a post at each
+  // end, beside the way; the emptied chamber is a black pit with the grating of the walkway showing over it
+  function buildGap(def) {
+    const R = ctx.world.rooms.get(def.room), fy = (R && R.y) || 0, room = R.room, top = 0.62, z = def.along === 'z';
+    const grp = new THREE.Group(); grp.name = `valve:${def.id}`; ctx.world.group.add(grp);
+    const wheels = [], lamps = [], hits = [];
+    for (const e of [-1, 1]) {
+      const g = new THREE.Group(), off = e * (def.gap / 2 + 0.12), lat = def.across / 2 + 0.3;
+      g.position.set(z ? def.x + lat * (e > 0 ? -1 : 1) : def.x + off, fy, z ? def.z + off : def.z + lat * (e > 0 ? -1 : 1)); g.rotation.y = z ? 0 : Math.PI / 2; grp.add(g);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.75, 10), pipe); p.position.y = 0.87; g.add(p);
+      const w = new THREE.Group(); w.position.set(0, top + 0.95, e * 0.1 * (z ? 1 : 1)); w.add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.028, 6, 18), red));
+      for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.028, 0.028), red); sp.rotation.z = (k * Math.PI) / 3; w.add(sp); }
+      g.add(w); wheels.push(w);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: 0x202020 })); lamp.position.set(0, top + 1.3, e * 0.06); g.add(lamp); lamps.push(lamp);
+      // [E] from the way: a thin box across it at the edge of the chamber (the whole width, so looking ahead finds it)
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(z ? def.across + 0.7 : 0.14, 1.3, z ? 0.14 : def.across + 0.7), hidden);
+      hit.position.set(z ? def.x : def.x + off, fy + top + 0.75, z ? def.z + off : def.z); hit.name = `valvehit:${def.id}:${e > 0 ? 'b' : 'a'}`; hit.userData.interact = { kind: 'valve', id: def.id }; hit.userData.passThrough = true;
+      ctx.world.group.add(hit); ctx.world.interactables.push(hit); hits.push(hit);
+    }
+    const mat = new THREE.MeshBasicMaterial({ color: 0x020303, transparent: true, opacity: 0, depthWrite: false }); mat.name = 'empty-chamber';
+    const W2 = z ? room.w - 0.2 : def.gap - 0.1, D2 = z ? def.gap - 0.16 : 2.0;
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(W2, D2), mat); band.rotation.x = -Math.PI / 2; band.position.set(def.x, fy + 0.48, def.z); band.visible = false; band.renderOrder = 4; band.raycast = () => {}; grp.add(band);
+    // the sunken piece of the walkway, over the pit once the water is gone
+    const gm = new THREE.MeshStandardMaterial({ map: grateM.map, color: 0xb9b5a6, roughness: 0.5, metalness: 0.4, transparent: true, opacity: 0, depthWrite: false }); gm.map = grateM.map.clone(); gm.map.wrapS = gm.map.wrapT = THREE.RepeatWrapping; gm.map.repeat.set(z ? 2 : 4, z ? 5 : 2); gm.map.needsUpdate = true;
+    const way = new THREE.Mesh(new THREE.PlaneGeometry(z ? def.across : def.gap, z ? def.gap : def.across), gm); way.position.z = 0.015; way.renderOrder = 5; way.raycast = () => {}; band.add(way);
+    const swirl = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.8, 24, 1, 0, Math.PI * 1.6), new THREE.MeshStandardMaterial({ color: 0x0c1312, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0, depthWrite: false })); swirl.position.set(z ? def.x + 2.2 : def.x, fy + 0.49, z ? def.z : def.z + 0.8); swirl.rotation.x = -Math.PI / 2; swirl.renderOrder = 6; grp.add(swirl);
+    const P = { def, wheels, lamps, band, mat, way: gm, hit: hits[0], hits, swirl, fill: 0, on: false, burn: 0, press: false, turn: 0, fy, along: def.along };
+    posts.set(def.id, P); return P;
+  }
   function buildPost(def) {
+    if (def.gap) return buildGap(def);
     const R = ctx.world.rooms.get(def.room), fy = (R && R.y) || 0, room = R.room;
     const grp = new THREE.Group(); grp.name = `valve:${def.id}`; ctx.world.group.add(grp);
     const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
@@ -121,6 +152,7 @@ export function installWater(ext, G) {
   function postRun(id) {
     const P = posts.get(id); if (!P) return;
     const ok = G.canTurn(id); if (ok !== true) { ctx.answer(ok); return; }
+    if (P.on && P.def.gap) { ctx.answer(G.gapDry(P) ? W.gap_open : W.gap_wait, 2.5); return; }   // 1.9.0: a second [E] never floods the chamber you are about to cross
     if (P.on) {
       if (P.press) { ctx.answer('あれが、乾いた床の向こうで止まっている。今開けたら、すぐに来る。'); return; }
       G.setPost(id, false); P.turn = -1; ctx.sound('creak'); ext.emit('minase:unvalve', { id }); ctx.save(); return;
@@ -136,7 +168,7 @@ export function installWater(ext, G) {
   G.turnValve = postRun;
 
   ext.registerInteract('valve', {
-    prompt: (o) => { const P = posts.get(o.id); if (!P) return ''; if (P.on) return P.press ? '止水弁（水を抜いてある）' : '[E] 止水弁を開ける（水を戻す）'; if (G.canTurn(o.id) !== true) return '止水弁'; return [...posts.values()].some((Q) => Q.on) ? '[E] 止水弁を回す（前の弁の水は戻る）' : '[E] 止水弁を回す（水を抜く）'; },
+    prompt: (o) => { const P = posts.get(o.id); if (!P) return ''; if (P.on && P.def.gap) return G.gapDry(P) ? '水を抜いてある。渡れる' : '水が抜けていく……'; if (P.on) return P.press ? '止水弁（水を抜いてある）' : '[E] 止水弁を開ける（水を戻す）'; if (G.canTurn(o.id) !== true) return '止水弁'; return [...posts.values()].some((Q) => Q.on) ? '[E] 止水弁を回す（前の弁の水は戻る）' : '[E] 止水弁を回す（水を抜く）'; },
     run: (o) => postRun(o.id),
   });
   ext.registerInteract('grate', {
@@ -160,10 +192,13 @@ export function installWater(ext, G) {
       P.burn = Math.min(1, P.burn + dt / (P.press ? life : life * 5));
       P.fill = Math.min(1, P.fill + dt / 1.6);   // the water runs off from the grate outward
       const k = Math.min(1 - P.burn, P.fill);
+      if (P.def.gap) { P.mat.opacity = 0.97 * Math.min(1, k * 2.2); P.way.opacity = Math.min(1, k * 2.2); P.swirl.material.opacity = P.fill < 1 ? 0.7 * (1 - P.fill) : 0; P.swirl.rotation.z -= dt * 7; }
+      else {
       if (P.along === 'z') P.band.scale.y = Math.max(0.05, k); else P.band.scale.x = Math.max(0.05, k);
       P.swirl.material.opacity = P.fill < 1 ? 0.7 * (1 - P.fill) : 0; P.swirl.rotation.z -= dt * 7;
       // pale and dry while it holds; it darkens back to wet as the water seeps in
       P.mat.color.setRGB(0.2 + 0.42 * k, 0.21 + 0.41 * k, 0.19 + 0.36 * k); P.mat.roughness = 0.35 + 0.62 * k;
+      }
       if (P.burn >= 1) {
         G.setPost(P.def.id, false); P.press = false;
         ctx.sound('noise', 'splash');
@@ -179,6 +214,7 @@ export function installWater(ext, G) {
   G.onDry = (x, z) => {
     for (const P of posts.values()) {
       if (!P.on) continue;
+      if (P.def.gap) { if (G.gapAt(x, z) === P) return true; continue; }
       const k = Math.min(1 - P.burn, P.fill), half = 1.6 * k;
       if (P.along === 'z' ? Math.abs(z - P.def.z) < half && Math.abs(x - P.def.x) < 1.2 : Math.abs(x - P.def.x) < half && Math.abs(z - P.def.z) < 1.2) return true;
     }
