@@ -3,6 +3,7 @@
 import { showEndingScene } from '../kit/ending-scene.js';
 import { showKamishibai } from '../kit/kamishibai.js';
 import { Store } from '../kit/store.js';
+import { W } from './words.js';
 
 const HINT = { E3: '日誌は、三枚ある。', E4: '貯水槽に、誰かの忘れ物がある。', E2: '瓶を、水の中へ。', E1: '言われたとおりに。' };
 const MARKS = [['think', '瓶をどうするか決める前から'], ['jar', '瓶を取る前から']];
@@ -23,6 +24,9 @@ export function installEnding(ext, G) {
     const buttons = MARKS.filter(([id]) => Store.read(key(id))).map(([id, label]) => ({ label, fn: () => back(id) }));
     const card = () => showEndingScene(c, { photo: e.photo, scenes: e.scenes, kicker: e.kicker, title: e.title, text: '', endings: { all, current: e.id },
       stats: left.length ? `まだ見ていない結末の手がかり：${left.join('　')}` : 'すべての結末を見た。', buttons: [...buttons, { label: '最初から', primary: !buttons.length, fn: () => location.reload() }] });
-    showKamishibai(c, { pages: e.pages, label: c.manifest.title }).then(card);
+    // the name called at the drain: the fourth ending tells where she was found (the third does; reading the diary is not lost)
+    let pages = e.pages;
+    if (e.id === 'E4' && c.state.flags.includes('called') && W.e4_called) pages = pages.map((p, i) => (i === 4 ? { ...p, text: W.e4_called, voice: 'assets/voice/t-e4_called.mp3' } : p));
+    showKamishibai(c, { pages, label: c.manifest.title }).then(card);
   } });
 }

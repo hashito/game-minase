@@ -599,12 +599,14 @@
     {
       "who": "私",
       "text": "排水口の水の中から、手が伸びている。……あの手に返すか。一階の黒木さんに渡して、鎖を外してもらうか。決めるのは、私だ。",
-      "id": "think_done-6"
+      "id": "think_done-6",
+      "voice": "assets/voice/think_done-6.mp3"
     },
     {
       "who": "ひなた",
       "text": "ここは私が見てる。湊、決めてきて。",
-      "id": "think_done-7"
+      "id": "think_done-7",
+      "voice": "assets/voice/think_done-7.mp3"
     }
   ],
   "give": [

@@ -1,4 +1,4 @@
-/* game-kit 3b6c308a: js/paper-doc.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 843bf1cf: js/paper-doc.js — edit in game-kit and run tools/kit-sync.js */
 // Documents as paper (standard 1.17.0, from 水無瀬病院 #1: 「紙類について、みる風車を真似た雰囲気に」「書類系は書類の形状で見せる」).
 // The feel of みる風車's documents (its js/paper.js: aged, stained, creased paper drawn on a canvas, ink that wavers, a photo pinned on):
 // a docs.json entry opens as a sheet of the kind it is, not as a plain window of paragraphs.
@@ -105,7 +105,7 @@ const CSS = `
 .pd-tape::before{content:"";position:absolute;top:-10px;left:50%;width:90px;height:22px;margin-left:-45px;background:rgba(236,230,200,.7);transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .pd-feel{max-width:540px;width:100%}
 .pd-stamp{position:absolute;right:18px;top:16px;transform:rotate(-12deg);border:3px double rgba(150,20,20,.7);color:#7a0c0c;padding:4px 12px;font-weight:700;letter-spacing:.2em;opacity:.8}
-@media (max-width:500px){.pd-sheet{padding:22px 18px 18px}}
+@media (max-width:500px){.pd-sheet{padding:22px 18px 18px}.pd-chart,.pd-log{padding-left:38px}}   /* 1.48.0: the punch holes stay left of the words */
 html[data-gf-calm="1"] .pd-sheet,html[data-gf-calm="1"] .pd-photo{transform:none}
 /* 1.21.1 a low landscape screen (a phone held sideways, 水無瀬病院 ドット版): the picture LEFT of the text (about a third), the text on the right;
    renderDocWindow shrinks the picture (--pd-photo-w) before the text (--pd-scale) until the whole text shows without scrolling */

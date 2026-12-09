@@ -22,7 +22,7 @@ export async function crossTank(api, o = {}) {
   if (near(-56)) { await walk(4.6, -60.0); await valve('K_QB', 4.6, -59.3, 'qb-dry'); await walk(4.6, -55.8); await walk(4.6, -50.5); } log('  off the walkway', JSON.stringify(await st()));
   if (run) { await walk(4.6, -49.2); await H.face(...(await G("(() => { const P = mn.posts.get('K_Q3').def; return [P.x, P.z]; })()")), 1.2); await sleep(150); log('  Q3 valve |', await H.prompt()); await p.key('KeyE'); await sleep(300); }
   await walk(4.7, -42.6); await walk(4.5, -41.8); await H.face(3.6, -41.8, 1.2); await sleep(250); const pr = await H.prompt(); if (o.shots) await shot('bolt');
-  if (/閂|開ける/.test(pr)) { for (let i = 0; i < 6; i++) { if (!/閂|開ける/.test(await H.prompt())) break; await p.key('KeyE'); await sleep(1100); } } log('  door |', pr);
+  if (/閂|開ける/.test(pr)) { for (let i = 0; i < 6; i++) { if (!/閂|開ける/.test(await H.prompt())) break; await p.key('KeyE'); await sleep(1700); } } log('  door |', pr);
   await sleep(500); await walk(2.6, -41.8); log('  through', JSON.stringify(await st()));
 }
 /** back over the cistern from the opened back door (P2) to the passage (P4B), nobody behind you */

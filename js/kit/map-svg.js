@@ -1,4 +1,4 @@
-/* game-kit 3b6c308a: js/map-svg.js — edit in game-kit and run tools/kit-sync.js */
+/* game-kit 843bf1cf: js/map-svg.js — edit in game-kit and run tools/kit-sync.js */
 // SVG floor map (rule U18 of docs/3d-game-rules.md). Game-agnostic: the input is the plan.json used by js/plan-check.js
 // (rooms / doors / stations; x east, z toward the bottom of the map, metres) plus runtime state.
 // Floors as tabs, room names, corridors, doors (locked ones marked), stairs, the player marker with heading,
@@ -360,7 +360,8 @@ export function createMapSvg(cfg) {
     const n = here && autoOn && (curState().pins || []).find((q) => q.next), nr = n && plan.rooms.find((r) => r.id === n.room);
     if (nr && (nr.floor || 0) === floor) {
       const nx = ((n.x ?? nr.x + nr.w / 2) - b.x0) * scale, ny = ((n.z ?? nr.z + nr.d / 2) - b.z0) * scale, pad = 5 * scale, fit = Math.min(vw / (Math.abs(nx - cx) + pad), vh / (Math.abs(ny - cy) + pad));
-      if (fit >= 1) { z = Math.min(z, fit); cx = (cx + nx) / 2; cy = (cy + ny) / 2; }
+      if (fit >= Math.max(1, z * 0.6)) { z = Math.min(z, fit);   // only while the rooms stay readable (a low phone screen kept the next room off: the rooms were specks)
+ cx = (cx + nx) / 2; cy = (cy + ny) / 2; }
     }
     return clampView({ zoom: z, x: cx - vw / z / 2, y: cy - vh / z / 2 }, vw, vh);
   }

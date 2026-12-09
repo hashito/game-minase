@@ -145,31 +145,31 @@
     "chimera": {
       "text": "何本もの腕に、水の中へ引きずりこまれた。",
       "sub": "水の中で追いつかれた。あれとの間にある止水弁を回せば、水が抜けて、あれは止まる。",
-      "photo": "assets/photos/mon-close.webp",
+      "photo": "assets/photos/mon-catch.webp",
       "retry": "やり直す"
     },
     "gap": {
       "text": "渡りきる前に、水が戻った。",
       "sub": "右上の目盛りが多いうちに渡る。足りなければ、手前で弁を回し直す。",
-      "photo": "assets/photos/mon-close.webp",
+      "photo": "assets/photos/mon-catch.webp",
       "retry": "やり直す"
     },
     "over": {
       "text": "足場の上まで、水が来た。",
       "sub": "水は上がり続ける。弁を回したら、すぐ次の足場へ。",
-      "photo": "assets/photos/mon-close.webp",
+      "photo": "assets/photos/mon-catch.webp",
       "retry": "やり直す"
     },
     "seal": {
       "text": "防水扉が、向こうから押し開けられた。",
       "sub": "防水扉を抜けたら、すぐに振り返って、扉を閉める。",
-      "photo": "assets/photos/mon-close.webp",
+      "photo": "assets/photos/mon-catch.webp",
       "retry": "やり直す"
     },
     "flood": {
       "text": "排水口の水が、部屋を満たした。",
       "sub": "ひなたが排水口のふたを押さえていられるのは、間違えるまで。集めた物（カルテ・新聞・排水日誌・台帳・名札）を思い出して、もう一度答える。",
-      "photo": "assets/photos/mon-close.webp",
+      "photo": "assets/photos/mon-catch.webp",
       "retry": "やり直す"
     },
     "lesson": {
@@ -189,7 +189,7 @@
     "shake": true,
     "dizzy": false,
     "presence": "wet",
-    "catchImage": "assets/photos/mon-close.webp",
+    "catchImage": "assets/photos/mon-catch.webp",
     "catchOn": [
       "chimera",
       "seal",

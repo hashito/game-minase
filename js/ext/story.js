@@ -249,20 +249,23 @@ export function installStory(ext, G) {
     if (ctx.lookTo) ctx.lookTo(at, { sec: 1.2 });
     G.ghostStart('gate', G.gateS - 4, { speed: 1.6, onStop: () => {
       G.palms.forEach((p, i) => later(() => { p.on = 1; p.t = 0; noise('thud', at); if (i === 0) { ctx.sound('stinger'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.9); } if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); }, [0, 700, 1200][i]));
-      later(async () => { await talk('gate', '二枚目の防水扉'); for (const p of G.palms) { p.on = 2; p.t = 0; } G.ghostFade(); }, 2300);
+      later(() => { for (const p of G.palms) { p.on = 2; p.t = 0; } }, 3000);
+      later(async () => { await talk('gate', '二枚目の防水扉'); G.ghostFade(); }, 4600);
     } });
   }
   // the valve lesson: she comes from the far end; a drained valve stops her (she never kills here)
   let lessonBack = 0;
   function lessonStart(again) {
+    G.lessonHeld = null; for (const P of G.posts.values()) if (P.on && !P.def.gap) G.setPost(P.def.id, false);   // a valve turned on the way in does not do the lesson for you
     // 1.2.0 (#21 「最初に敵が出た時に触れても自分が死なない」): contact is a catch here too; back before the lesson, she comes again
     G.ghostStart('lesson', G.project(9, -81.8).s, { speed: 1.3, onCatch: () => { G.ghostStop(); ctx.checkpoint = { x: -3.4, z: -81.8, yaw: -Math.PI / 2, floor: 0 }; ctx.die('lesson'); } });
     say(again ? 'lesson_again' : 'lesson_start', 5); ctx.sound('stinger'); if (again) later(() => say('lesson_any', 5), 5200);
   }
   ext.on('minase:ghost-press', ({ id }) => {
+    if (G.gh.mode === 'lesson' && G.posts.has(id)) G.lessonHeld = id;
     if ((id === 'K_LESSON' || (G.gh.mode === 'lesson' && G.posts.has(id))) && !flag('post_ok')) { setFlag('post_ok'); talk('post_ok', '止水弁').then(() => say('valve_first', 5)); }
   });
-  ext.on('minase:refill', ({ id }) => { if (G.gh.mode === 'lesson' && G.posts.has(id)) { G.ghostRetreat(); ctx.completeTask('T_POST'); later(() => talk('post_done', '止水弁'), 1600); } });
+  ext.on('minase:refill', ({ id }) => { if (G.gh.mode === 'lesson' && (id === 'K_LESSON' || G.lessonHeld === id)) { G.ghostRetreat(); ctx.completeTask('T_POST'); later(() => talk('post_done', '止水弁'), 1600); } });
   ext.on('minase:ghost-gone', ({ mode }) => {
     if (mode === 'lesson' && !done('T_POST')) later(() => { if (!done('T_POST') && ctx.state.room === 'P4B') lessonStart(true); }, 1500);
   });
@@ -274,6 +277,7 @@ export function installStory(ext, G) {
   // 1.5.2: the beat while a dry band holds her in the chase (chimera.js pressBeat): her voice the first two times, then only the noise
   let surgeN = 0;
   ext.on('minase:ghost-surge', ({ mode }) => { if (mode === 'chase' && surgeN++ < 2) voice('press_open'); });
+  ext.on('ending:reach', () => { if (ctx.audio && ctx.audio.stopLoop) { ctx.audio.stopLoop('mn-water', 1); ctx.audio.stopLoop('mn-rise', 1); } bedOn = null; });
   ext.on('minase:dry-first', () => { if ((!G.gh || G.gh.mode !== 'chase') && done('T_POST')) say('dry_floor', 4); });
   // 1.5.0 (3rd play test #18 / #9): she comes up ahead of you; she bangs on a shut door, then breaks it
   ext.on('minase:ghost-ahead', () => later(() => say('chase_ahead', 5), 500));
@@ -429,12 +433,17 @@ export function installStory(ext, G) {
       if (ctx.state.room !== 'Q3') { ctx.sound('noise', 'rattle'); ans('qs_locked'); return; }
       const chase = G.gh.mode === 'chase';
       // 1.9.0: in the chase the rusty bolt takes three pulls (they count on after a death): opened on the way in, it saves you them
-      if (chase && performance.now() < boltAt) return;
-      if (chase && (G.bolt = (G.bolt || 0) + 1) < 3) { boltAt = performance.now() + 1000; ctx.sound('noise', 'scrape'); ctx.sound('creak'); if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.1); say(G.bolt === 1 ? 'bolt_1' : 'bolt_2', 2); return; }
-      setFlag('qs_open'); G.boltSync(); ctx.sound('noise', 'rattle'); ctx.sound('noise', 'thud'); door('D_QS').open();
-      tryDone('T_SQ3'); say(G.gh.mode === 'chase' ? 'qs_open_run' : 'qs_open', 5); ctx.save();
+      if (chase && (performance.now() < boltAt || G.boltWait)) return;
+      if (chase && (G.bolt = (G.bolt || 0) + 1) < 3) { boltAt = performance.now() + 1600; ctx.sound('noise', 'scrape'); ctx.sound('creak'); if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.1); say(G.bolt === 1 ? 'bolt_1' : 'bolt_2', 2); return; }
+      // the third pull: the bolt gives, the heavy door takes a moment more
+      if (chase) { G.boltWait = true; ctx.sound('noise', 'scrape'); later(() => { G.boltWait = false; openBolt(); }, 800); return; }
+      openBolt();
     },
   });
+  function openBolt() {
+      setFlag('qs_open'); G.boltSync(); ctx.sound('noise', 'rattle'); ctx.sound('noise', 'thud'); door('D_QS').open();
+      tryDone('T_SQ3'); say(G.gh.mode === 'chase' ? 'qs_open_run' : 'qs_open', 5); ctx.save();
+  }
   /** every frame in the cistern: the moments of the first visit, the warnings as the water rises, a chamber that fills while you are in it */
   function cistern(c) {
     const P = G.gapAt(c.x, c.z);
@@ -543,6 +552,7 @@ export function installStory(ext, G) {
     if (rk !== bed.r) { bed.r = rk; set(bedOn.r, rk < 0 ? 0 : 0.08 + 0.22 * y, 260 + 440 * Math.max(0, y), 0.3); }
   }
   function update(dt, active) {
+    if (ctx && !active && bedOn) { bed.w = bed.r = null; for (const L of [bedOn.w, bedOn.r]) if (L && L.gain) L.gain.gain.setTargetAtTime(0, ctx.audio.ctx.currentTime, 0.15); }
     if (!active || !ctx) return;
     const c = cam(), room = ctx.state.room;
     // the passage: no running on the way in (wet tiles); the knee water slows the legs
@@ -585,7 +595,7 @@ export function installStory(ext, G) {
       // 1.5.0 (3rd play test #6): every line about a sound comes after the sound, near and loud enough to hear where it is
       case 'drip': ctx.cueThenSay(() => noise('drip', ahead(4), 6), W.ev_drip, { lead: 1.2, sec: 5 }); break;
       case 'hair': say('ev_hair', 4); break;
-      case 'flick': flick = 1.4; voice('whisper1'); say('ev_flick', 4); break;
+      case 'flick': flick = 1.4; voice('whisper1', ahead(8)); say('ev_flick', 4); break;
       // 1.6.0 (4th play test #4 「振り向いても～は実際に自分が振り向いた場合に表示」「音が実際にするように」): the sound plays 3.5 m behind you on
       // the way you came (kit ctx.cueBehind), loud and placed; the line comes only when you turn to look
       case 'clang': ctx.cueBehind((p) => { noise('thud', { x: p.x, y: 2.4, z: p.z }, 2); ctx.audio && ctx.audio.noise && ctx.audio.noise('rattle', { pos: { x: p.x, y: 2.4, z: p.z } }); ctx.body && ctx.body.play && ctx.body.play('stagger'); }, W.ev_clang, { place: behind, sec: 4 }); break;
@@ -593,17 +603,17 @@ export function installStory(ext, G) {
       case 'hands': say('ev_hands', 5); break;
       // 1.5.0 (3rd play test #1 「すっと消える」): she wades across the far end with a wrong gait, stops, turns her head to you, and is pulled
       // under (chimera.js mode 'cross'); the line comes once she is gone
-      case 'cross': quiet(6); G.ghostStart('cross', G.project(-17.6, -46.5).s, { speed: 0 }); later(() => say('ev_cross', 4), 5400); break;
+      case 'cross': quiet(6); later(() => G.ghostStart('cross', G.project(-17.6, -46.5).s, { speed: 0 }), 1500); later(() => say('ev_cross', 4), 6900); break;
       case 'water': noise('splash', { x: c.x, y: 0.2, z: c.z }, 2); say('ev_water', 5); break;
       case 'splash': ctx.cueBehind((p) => { noise('splash', { x: p.x, y: 0.35, z: p.z }, 3); const wy = G.waterYAt && G.waterYAt(p.x, p.z); if (wy != null && G.wake) for (let i = 0; i < 3; i++) G.wake(p.x + (Math.random() - 0.5) * 0.5, wy, p.z + (Math.random() - 0.5) * 0.5, true); }, W.ev_splash, { place: behind, sec: 4 }); break;
       case 'float': say('ev_float', 5); break;
       case 'hum': black = 1.6; ctx.cueThenSay(() => ctx.audio && ctx.audio.tone && [220, 262, 247, 196, 220].forEach((freq, i) => ctx.audio.tone({ at: i * 0.7, dur: 0.9, freq, type: 'sine', gain: 0.05, vibrato: 4, wet: 0.6, pos: ahead(6) })), W.ev_hum, { lead: 1.4, sec: 5 }); break;
       case 'radio2': radio('radio2'); break;
       case 'drag': noise('scrape', ahead(8), 4); say('ev_drag', 4); break;
-      case 'clink': ctx.cueThenSay(() => noise('tap', { x: 9, y: 1.2, z: -101 }, 5), W.ev_clink, { lead: 1.3, sec: 4 }); later(() => voice('whisper2'), 3200); break;
+      case 'clink': ctx.cueThenSay(() => noise('tap', { x: 9, y: 1.2, z: -101 }, 5), W.ev_clink, { lead: 1.3, sec: 4 }); later(() => voice('whisper2', behind()), 3200); break;
     }
   }
-  function voice(key) { const L = (ctx.data.talk[key] || [])[0]; if (!L) return; if (L.voice && ctx.voiceLine) ctx.voiceLine(L.voice, 'wall', { prio: 'story', intensity: 0.3, volume: 1.6 }); ctx.ui.say(`<span class="who">女の声</span>${L.text}`, 3); }
+  function voice(key, pos) { const L = (ctx.data.talk[key] || [])[0]; if (!L) return; if (L.voice && ctx.voiceLine) ctx.voiceLine(L.voice, 'wall', { prio: 'story', intensity: 0.3, volume: 1.6, pos }); ctx.ui.say(`<span class="who">女の声</span>${L.text}`, 3); }
   function radio(key) { const L = (ctx.data.talk[key] || [])[0]; if (!L) return; ctx.sound('pickupPhone'); if (L.voice && ctx.voiceLine) ctx.voiceLine(L.voice, 'phone', { prio: 'story' }); ctx.ui.say(`<span class="who">ひなた（無線）</span>${L.text}`, 6); }
 
   ext.registerPersist('story', {

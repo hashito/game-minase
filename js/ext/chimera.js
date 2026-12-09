@@ -83,7 +83,10 @@ export function installChimera(ext, G) {
     const low = H.swim && H.swim.up < 0.5; glow.position.set(x + dx * 1.1, low ? ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.5 : y0 + 2.0, z + dz * 1.1); glow.intensity = k * (ctx.pixelStyle ? 9 : 5);
     const ripple = 0.75 + 0.25 * Math.sin(T * 3.1) * Math.sin(T * 1.7 + 1);
     // just above the water (P3's surface is 0.42 m); the dot version's darker figure takes twice the light
-    key.position.set(x - dx * 0.8, y0 + 0.55, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 3.4) * ripple;
+    // 1.9.0: low and soft (she rose out of the tank as a white stick); over her back while she swims (the back is what you see)
+    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 2.0); }
+    else { key.position.set(x - dx * 0.8, y0 + 0.3, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 1.2) * ripple; }
+    if (H.rise > 0) glow.intensity *= 0.6;
   }
   G.herLights = () => ({ rim: glow && { i: glow.intensity, d: glow.distance, p: glow.position.toArray() }, key: key && { i: key.intensity, d: key.distance, p: key.position.toArray() } });
   G.ghostStart = (mode, s, o = {}) => { H.dive = 0; H.diveThen = null; H.crawlIn = false; H.crawling = false; H.dir = 1; H.ct = 0; H.retreat = 0; H.lurched = false; H.bang = 0; H.anim = null; H.aheadDone = false; H.mode = mode; H.s = s; H.wait = o.wait || 0; H.lunge = 9; H.t = 0; H.pressT = 0; H.sunk = 0; H.sinkAnim = 0; H.hiddenT = 0; H.rise = o.rise || 0; H.fade = 0; H.speed = o.speed; H.onStop = o.onStop || null; H.onCatch = o.onCatch || null; H.stopAt = o.stopAt ?? null; H.swim = null; if (fig) fig.root.rotation.set(0, 0, 0, 'XYZ'); };
@@ -343,7 +346,7 @@ export function installChimera(ext, G) {
   // there. A drained chamber she cannot cross: she stands up at its weir and presses (the water seeps back faster). What ends it is the water:
   // it rises from the moment you are on the walkway (story.js), and once it stands over the grating she comes up onto it.
   // she keeps 3.2 m ahead of the way you look (beside you she was out of the picture), and closes to 1.5 m when you stand still
-  const SWIM = { x: 6.5, speed: 4.0, held: 2.8, first: 1.6, ahead: 3.2, close: 1.5 };
+  const SWIM = { x: 6.2, speed: 4.0, held: 2.8, first: 1.6, ahead: 4.5, close: 1.5 };
   const view = new THREE.Vector3();
   function swimIn(cam) {
     H.swim = { x: SWIM.x, z: cam.z < -63 ? TANK.z0 + 0.9 : TANK.z1 - 0.9, yaw: 0, up: 0, t: -SWIM.first, still: 0, last: [cam.x, cam.z], slap: 0 };

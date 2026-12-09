@@ -301,7 +301,7 @@ export function installHospital(ext, G) {
       for (const [x0, y0, x1, y1, w] of [[46, 66, 33, 28, 12], [57, 60, 52, 12, 13], [70, 60, 75, 14, 13], [82, 68, 95, 34, 11], [42, 94, 15, 70, 14]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
       g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2; for (const [a, b, d, e] of [[44, 78, 84, 72], [46, 92, 82, 84], [60, 66, 54, 108]]) { g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo(64, b + 6, d, e); g.stroke(); }
       const tx = new THREE.CanvasTexture(c); G.palms = [];
-      for (const [x, y, s, r] of [[-0.07, 1.58, 0.2, 0.2], [0.08, 1.62, 0.26, -0.3], [0.03, 1.46, 0.16, 0.7]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshStandardMaterial({ color: 0x56605a, map: tx, transparent: true, opacity: 0, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false })); o.position.set(x, y, 0.03); o.rotation.z = r; o.name = 'mn-palm'; G.wt.D_GATE.slab.add(o); G.palms.push({ o, y, on: 0, t: 0 }); } }
+      for (const [x, y, s, r] of [[-0.07, 1.58, 0.2, 0.2], [0.08, 1.62, 0.26, -0.3], [0.03, 1.46, 0.16, 0.7]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshStandardMaterial({ color: 0x2c332e, map: tx, transparent: true, opacity: 0, roughness: 0.6, side: THREE.DoubleSide, depthWrite: false })); o.position.set(x, y, 0.03); o.rotation.z = r; o.name = 'mn-palm'; G.wt.D_GATE.slab.add(o); G.palms.push({ o, y, on: 0, t: 0 }); } }
     G.spinWheel = (id, sec = 1.2) => { const D = G.wt[id]; if (D) D.spin = sec; };
     // 1.6.0 (4th play test #9 「防水扉は少しゆっくり開けしめ」): the slab slides over 3.4 s with the grind of steel on its track and a clank at the
     // end; the way is open (to you and to her) only once it is more than 60 % open
@@ -696,7 +696,7 @@ export function installHospital(ext, G) {
       // 1.6.0 (#1): over a sill the eye rises with the step (and goes down again on the other side)
       if (ctx.fp && ctx.floor === 0) { const c = ctx.camera.position, want = G.sillLiftAt(c.x, c.z); G.sillY += (want - G.sillY) * Math.min(1, dt * 9); if (Math.abs(G.sillY) > 0.002 || G.sillSet) { ctx.fp.yOff = Math.abs(G.sillY) > 0.002 ? G.sillY : 0; G.sillSet = Math.abs(G.sillY) > 0.002; } }
       if (M.water.normalMap) { M.water.normalMap.offset.x = t * 0.03; M.water.normalMap.offset.y = Math.sin(t * 0.4) * 0.05; }
-      for (const p of G.palms) if (p.on) { p.t += dt; if (p.on === 1) p.o.material.opacity = Math.min(0.9, p.t * 9); else { const k = Math.min(1, p.t / 1.5); p.o.position.y = p.y - 0.3 * k * k; p.o.material.opacity = 0.9 * (1 - k); if (k >= 1) { p.on = 0; p.o.position.y = p.y; } } }
+      for (const p of G.palms) if (p.on) { p.t += dt; if (p.on === 1) p.o.material.opacity = Math.min(0.7, p.t * 7); else { const k = Math.min(1, p.t / 1.5); p.o.position.y = p.y - 0.3 * k * k; p.o.material.opacity = 0.7 * (1 - k); if (k >= 1) { p.on = 0; p.o.position.y = p.y; } } }
       wakes(dt); G.flowStep(dt);
       M.torch.opacity = G.kurokiThere === false ? 0 : 0.5 + Math.sin(t * 1.3) * 0.12 + Math.sin(t * 4.1) * 0.06;
       // the watertight doors slide; their wheels spin while worked

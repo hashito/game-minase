@@ -63,7 +63,7 @@ export default async (api) => {
   for (const [gx, gz] of [[-18.0, -50.0], [-17.2, -67.6], [-18.0, -74.0]]) { await H.walkTo(-17.6, gz + 1.0); await use(gx, gz, 0.15, 'grate'); await H.idle(); }
   await H.walkTo(-17.6, -60); await shot('p3-water'); await H.walkTo(-17.6, -81.4); await H.idle();
   await H.walkTo(-16.0, -81.8); await use(-16.0, -82.55, 1.3, 'T_LAMP3'); await must('T_LAMP3'); await shot('p4-corridor');
-  await H.walkTo(-9.6, -81.8); await sleep(2500); await shot('gate-window'); await H.idle(); await sleep(2000); await H.idle();
+  await H.walkTo(-5.9, -81.8, { near: 0.3 }); await sleep(2000); await shot('gate-window'); await H.idle(); await sleep(2000); await H.idle();
   for (let i = 0; i < 20 && (await G('mn.gh.mode')) !== 'off'; i++) await sleep(500);
   await H.walkTo(-5.0, -81.8); await use(-4.0, -81.8, 1.3, 'T_GATE'); await must('T_GATE'); await sleep(1600);
   await H.walkTo(-2.0, -81.8); await H.walkTo(0.9, -81.8); await sleep(1200); await H.idle(); await shot('lesson-coming');
