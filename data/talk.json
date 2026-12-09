@@ -108,7 +108,7 @@
     {
       "who": "黒木",
       "where": "鎖の扉の外",
-      "text": "持って来たら、鎖は外す。携帯も返す。……持って来なけりゃ、朝まで開けねえ。",
+      "text": "持って来たら、鎖は外す。携帯も返す。……持って来なけりゃ、朝になっても開けねえ。",
       "id": "front-6",
       "voice": "assets/voice/front-6.mp3"
     },
@@ -436,12 +436,14 @@
     {
       "who": "ひなた",
       "text": "湊……！　早かったね。ポンプが止まって、水が……でも、まだ、すねの下。",
-      "id": "rescue_in_short-1"
+      "id": "rescue_in_short-1",
+      "voice": "assets/voice/rescue_in_short-1.mp3"
     },
     {
       "who": "私",
       "text": "ひなたは机の上に上がっている。貯水槽を抜けた分だけ、間に合った。東の壁の制御盤で、ポンプを動かそう。",
-      "id": "rescue_in_short-2"
+      "id": "rescue_in_short-2",
+      "voice": "assets/voice/rescue_in_short-2.mp3"
     }
   ],
   "rescue_done": [
@@ -473,7 +475,7 @@
   "ledger_done": [
     {
       "who": "私",
-      "text": "台帳に、番号と、名前が戻った。七番は、浅井庄一さんの心臓。……早苗さんのお父さんだ。",
+      "text": "台帳に、番号と、名前が戻った。七番は、浅井庄一さんの心臓。……早苗さんのお父さんだ。早苗さんが抱えていた瓶を、誰が戸棚に戻したんだろう。",
       "id": "ledger_done-1",
       "voice": "assets/voice/ledger_done-1.mp3"
     },
@@ -517,7 +519,7 @@
     },
     {
       "who": "ひなた",
-      "text": "手が……弁の下から、指が出てくる……！",
+      "text": "手が……ふたの下から、指が出てくる……！",
       "id": "hold_urge-2",
       "voice": "assets/voice/hold_urge-2.mp3"
     },
@@ -581,7 +583,7 @@
     },
     {
       "who": "私",
-      "text": "排水口の水の中から、何本もの手が伸びている。……瓶を返すなら、あそこだ。",
+      "text": "排水口の水の中から、何本もの手が伸びている。……あの水の中へ返すか。一階の黒木さんに渡して、鎖を外してもらうか。決めるのは、私だ。",
       "id": "think_done-5",
       "voice": "assets/voice/think_done-5.mp3"
     }
@@ -610,8 +612,10 @@
     },
     {
       "who": "ひなた",
-      "text": "湊……地下の水の音が、急に遠くなった。どこかへ、流れていくみたい。",
+      "where": "無線",
+      "text": "湊……排水口の水の音が、急に遠くなった。どこかへ、流れていくみたい。",
       "id": "give-4",
+      "vfx": "phone",
       "voice": "assets/voice/give-4.mp3"
     }
   ],
@@ -621,52 +625,61 @@
       "where": "鎖の扉の外",
       "text": "……瓶は。",
       "img": "assets/photos/tk-kuroki-door.webp",
-      "id": "ren-1"
+      "id": "ren-1",
+      "voice": "assets/voice/ren-1.mp3"
     },
     {
       "who": "私",
       "text": "ありません。持ち主に、返しました。……代わりに、これを。貯水槽の足場に置いてありました。蓮さんの携帯です。",
-      "id": "ren-2"
+      "id": "ren-2",
+      "voice": "assets/voice/ren-2.mp3"
     },
     {
       "who": "黒木",
       "where": "鎖の扉の外",
       "text": "蓮の……。待て。車の充電器、つなぐ。",
-      "id": "ren-3"
+      "id": "ren-3",
+      "voice": "assets/voice/ren-3.mp3"
     },
     {
       "who": "私",
       "text": "鎖のすき間で、ひびの入った画面が光った。最後の動画は、去年の秋。真っ暗で、水の音だけがする。",
       "img": "assets/photos/tk-ren-phone.webp",
-      "id": "ren-4"
+      "id": "ren-4",
+      "voice": "assets/voice/ren-4.mp3"
     },
     {
       "who": "蓮",
       "where": "携帯の動画",
       "text": "にいちゃん。……水の中に、人がいる。名前、きいたんだけど。こたえてくれない。",
-      "id": "ren-5"
+      "id": "ren-5",
+      "voice": "assets/voice/ren-5.mp3"
     },
     {
       "who": "蓮",
       "where": "携帯の動画",
       "text": "棚の札、名前が消してある。番号だけ。なな、って。……わすれないように、書いとく。ここ出たら、だれかに、名前、きくから。",
-      "id": "ren-6"
+      "id": "ren-6",
+      "voice": "assets/voice/ren-6.mp3"
     },
     {
       "who": "黒木",
       "where": "鎖の扉の外",
       "text": "……あいつ。怖くて書いてたんじゃ、なかったのか。",
-      "id": "ren-7"
+      "id": "ren-7",
+      "voice": "assets/voice/ren-7.mp3"
     },
     {
       "who": "私",
       "text": "浅井早苗さんです。七番は、早苗さんのお父さんの、庄一さん。……蓮さんに、伝えてあげてください。",
-      "id": "ren-8"
+      "id": "ren-8",
+      "voice": "assets/voice/ren-8.mp3"
     },
     {
       "who": "私",
       "text": "返事はなかった。しばらくして、鎖が、じゃらりと石段に落ちた。",
-      "id": "ren-9"
+      "id": "ren-9",
+      "voice": "assets/voice/ren-9.mp3"
     }
   ],
   "return_name": [
@@ -771,7 +784,7 @@
     },
     {
       "who": "私",
-      "text": "七番の瓶は、早苗さんのお父さんの心臓。早苗さんは台風の夜、お父さんを連れて帰ろうとして、地下へ降りた。",
+      "text": "七番の瓶は、早苗さんのお父さんの心臓。早苗さんは台風の夜、お父さんを連れて帰ろうとして、地下へ降りた。……瓶を返すときは、番号じゃなく、名前で呼ぼう。",
       "id": "sq1_done-2",
       "voice": "assets/voice/sq1_done-2.mp3"
     }

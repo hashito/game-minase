@@ -491,7 +491,7 @@ export function installStory(ext, G) {
     // 1.9.0: the crouch card comes where the low passage does, not at the foot of the ladder (it stood on the screen for all of the way there)
     if (room === 'P1' && c.z < -30 && !crouchCard && !done('T_JAR')) { crouchCard = true; if (ctx.controlHint) ctx.controlHint('crouch', { why: 'この先は天井が低い。', once: false }); }
     // 1.9.0: near a wall or a switch the torch dims, or what you are to read is a white disc (the key box, the lamp switches): full from 2.4 m on
-    { const d = nearAhead(c), k = Math.max(0.22, Math.min(1, 0.1 + (d / 2.4) * 0.9)); torch += (k - torch) * Math.min(1, dt * 7); ctx.flashScale = room === 'HYOHON' ? Math.min(ctx.flashScale ?? 1, torch) : torch; }
+    { const d = nearAhead(c), k = Math.max(0.14, Math.min(1, 0.05 + (d / 2.4) ** 1.5 * 0.95)); torch += (k - torch) * Math.min(1, dt * 7); ctx.flashScale = room === 'HYOHON' ? Math.min(ctx.flashScale ?? 1, torch) : torch; }
     // the flashlight: a flicker, a blackout
     if (ctx.flashlight && ctx.lightOn && LIT) {
       if (black > 0) { black -= dt; ctx.flashlight.intensity = black > 0 ? 0.05 : LIT * torch; }

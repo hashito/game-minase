@@ -113,8 +113,8 @@ function markTex(kind, seed = 1) {
       const pad = (px, py, rx, ry, ra = 0) => { g.beginPath(); g.ellipse(px, py, rx, ry, ra, 0, 7); g.fill(); };
       const shape = () => {
         pad(-9, 6, 10, 19, 0.12); pad(9, 8, 9, 17, -0.15); pad(0, -8, 17, 8);                       // heel, outer edge, the row under the fingers
-        for (const [fx, len, fa] of [[-14, 38, -0.2], [-5, 47, -0.05], [5, 44, 0.07], [14, 33, 0.24]]) { g.save(); g.translate(fx, -14); g.rotate(fa); pad(0, -len * 0.2, 4.3, len * 0.17); pad(0, -len * 0.56, 4, len * 0.15); pad(0, -len * 0.9, 4.2, len * 0.14); g.restore(); }
-        g.save(); g.translate(-17, 8); g.rotate(-0.85); pad(0, -9, 4.8, 9); pad(0, -27, 4.6, 8); g.restore(); };
+        for (const [fx, len, fa] of [[-14, 38, -0.2], [-5, 47, -0.05], [5, 44, 0.07], [14, 33, 0.24]]) { g.save(); g.translate(fx, -14); g.rotate(fa); g.beginPath(); g.moveTo(-4.4, 2); g.quadraticCurveTo(-5, -len * 0.3, -3.5, -len * 0.5); g.quadraticCurveTo(-4.6, -len * 0.75, -3.2, -len * 0.96); g.quadraticCurveTo(0, -len * 1.08, 3.2, -len * 0.96); g.quadraticCurveTo(4.6, -len * 0.75, 3.5, -len * 0.5); g.quadraticCurveTo(5, -len * 0.3, 4.4, 2); g.fill(); g.restore(); }
+        g.save(); g.translate(-17, 8); g.rotate(-0.85); pad(0, -10, 5, 13); pad(0, -26, 4.8, 12); g.restore(); };
       g.save(); g.translate(x, y); g.rotate(a); g.scale(flip ? -s : s, s);
       const sm = g.createLinearGradient(0, 10, 0, 70); sm.addColorStop(0, 'rgba(12,9,7,0.5)'); sm.addColorStop(1, 'rgba(12,9,7,0)'); g.fillStyle = sm; for (const dx of [-15, -5, 5, 14]) g.fillRect(dx - 3, 8, 6, 34 + rnd() * 26);
       g.fillStyle = 'rgba(12,9,7,0.88)'; shape();
@@ -457,7 +457,7 @@ export function installHospital(ext, G) {
     {
       const marks = [['gouge', -2.5, 1], ['hands', -4.1, 1], ['stain', -4.6, -1], ['hands', -7.2, 1], ['gap', -9.4, -1], ['hands', -10.3, 1], ['gouge', -11.6, -1], ['hands', -13.4, 1], ['stain', 0.0, -1], ['gap', -15.2, 1]];
       marks.forEach(([k, x, side], i) => {
-        const m = std(0xffffff, { map: markTex(k, i + 3), transparent: true, depthWrite: false, roughness: k === 'hands' ? 0.35 : 0.9 }); m.name = `p2-mark-${k}`;   // 1.7.1: the wet prints shine a little in the torch
+        const m = std(0xffffff, { map: markTex(k, i + 3), transparent: true, depthWrite: false, roughness: k === 'hands' ? 0.72 : 0.9 }); m.name = `p2-mark-${k}`;   // 1.7.1: the wet prints shine a little in the torch
         const z = side > 0 ? -41.08 - 0.006 : -42.52 + 0.006, w = k === 'gap' ? 0.9 : 1.1;   // 1.7.0: on the plaster face (the wall is 0.16 thick round the room edge; at the edge the marks were inside it)
         const pl = plane('P2', x, z, w, k === 'gap' ? 0.45 : 1.0, m, k === 'gap' ? 0.62 : k === 'hands' ? 0.92 : 0.55, side > 0 ? Math.PI : 0); pl.renderOrder = 2; pl.raycast = () => {}; pl.name = `p2-mark:${k}`;
       });

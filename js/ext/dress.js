@@ -77,6 +77,18 @@ export function installDress(ext, G) {
   ext.on('game:ready', (ctx) => {
     const W = ctx.world, grp = new THREE.Group(); grp.name = 'mn-dress'; W.group.add(grp);
     const fy = (room) => W.yOf(room);
+    // 1.9.0: what is written on the wall boxes. The kit's looks were made for another place (「東口シャッター　上昇・停止・下降」, 「安全ピン」): here they are the
+    // switch of the emergency lamps and the reception's key box. The same face, another picture (no new material, no new light).
+    const repaint = (id, w, h, draw) => W.group.traverse((o) => { if (o.name !== `stlook:${id}`) return; o.traverse((m) => { const t = m.isMesh && m.material && m.material.map; if (t && t.image && t.image.width === w && t.image.height === h) { draw(t.image.getContext('2d'), w, h); t.needsUpdate = true; } }); });
+    const F = (n) => `700 ${n}px "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif`;
+    for (const id of ['S_LAMP1', 'S_LAMP2', 'S_LAMP3', 'S_LAMP4']) repaint(id, 276, 396, (g, w, h) => {
+      g.fillStyle = '#85897f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${i % 2 ? '40,30,20' : '190,190,180'},0.07)`; g.fillRect((i * 97) % w, (i * 53) % h, 2, 2); }
+      g.fillStyle = '#d8d2bc'; g.fillRect(14, 12, w - 28, 44); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#222'; g.font = F(26); g.fillText('非常灯', w / 2, 35);
+      for (const [t, c, y] of [['入', '#2a6a3a', 130], ['切', '#7c2a22', 236]]) { g.fillStyle = c; g.beginPath(); g.arc(92, y, 36, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#1c1c1a'; g.font = F(40); g.fillText(t, 178, y + 1); }
+      g.fillStyle = '#2c2f31'; g.fillRect(30, h - 84, w - 60, 56); g.fillStyle = '#cfcfc4'; g.font = F(18); g.fillText('地下　非常用電源', w / 2, h - 56);
+      g.strokeStyle = 'rgba(96,52,24,0.45)'; g.lineWidth = 4; for (const x of [34, 150, 238]) { g.beginPath(); g.moveTo(x, 60); g.lineTo(x + 3, 60 + (x % 7) * 22 + 40); g.stroke(); }
+    });
+    repaint('S_KEYBOX', 260, 120, (g, w, h) => { g.fillStyle = '#b79a3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c1c1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = F(34); g.fillText('鍵', w / 2, 40); g.font = F(19); g.fillText('受付で管理すること', w / 2, 88); });
     const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
     const solids = [];
     const mesh = (geo, mat, x, y, z, parent = grp) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
