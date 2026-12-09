@@ -15,6 +15,7 @@ import { installBoot } from './boot.js';
 export default function (ext, env = {}) {
   const G = {};
   // the same game drawn in dots (/dot-fps, tools/build-dot.mjs): from the normal title, a button to it (the dot page's own layer links back)
+  ext.registerUi('map', { floorNames: { 0: '地下', 1: '一階' } });   // 1.9.0: the map said 1F / 2F for the basement and the ground floor
   if (!(env.manifest && env.manifest.dot)) ext.registerTitleButton('dot-version', { label: 'ドット版（一人称）で遊ぶ', order: 200, run() { location.href = '/dot-fps'; } });
   installWater(ext, G);
   installHospital(ext, G);

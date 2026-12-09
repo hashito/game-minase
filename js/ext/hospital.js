@@ -397,7 +397,7 @@ export function installHospital(ext, G) {
       G.drain = new THREE.Group(); G.drain.position.set(9.0, fy('JIMU'), 11.6); grp.add(G.drain);
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.04, 20), M.steel); rim.position.y = 0.02; G.drain.add(rim);
       const gr = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), G.grateM || M.dark); gr.rotation.x = -Math.PI / 2; gr.position.y = 0.042; G.drain.add(gr);
-      G.drainWater = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), M.formalin); G.drainWater.rotation.x = -Math.PI / 2; G.drainWater.position.y = 0.05; G.drainWater.visible = false; G.drain.add(G.drainWater);
+      G.drainWater = new THREE.Mesh(new THREE.CircleGeometry(0.5, 28), std(0x0a1110, { roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.92 })); G.drainWater.rotation.x = -Math.PI / 2; G.drainWater.position.y = 0.05; G.drainWater.visible = false; G.drain.add(G.drainWater);
       // 1.7.0 (5th play test #11 「抑えているシーンが緊迫感が欲しい」): what she holds down kicks back - G.drainKick lifts the grate and
       // sprays round it (story.js hold beats); binders and a box come off the filing cabinets (G.dropThing)
       G.drainGrate = gr; G.drainRim = rim; G.drainKick = 0;
@@ -409,7 +409,20 @@ export function installHospital(ext, G) {
         drops.push({ m, vy: 0, vx: 0.9 + (i % 2) * 0.3, rx: 3 + i, landed: false });
       };
       G.drainHands = new THREE.Group(); G.drain.add(G.drainHands); G.drainHands.visible = false;
-      for (let i = 0; i < 5; i++) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.6, 8), [M.organ, M.white, M.cream][i % 3]); const ang = i * 1.25; a.position.set(Math.cos(ang) * 0.12, 0.25, Math.sin(ang) * 0.12); a.rotation.set(Math.sin(ang) * 0.4, 0, Math.cos(ang) * 0.4); G.drainHands.add(a); }
+      // 1.9.0: one open hand, palm up, waits in the water for what is given back (it was five bare cylinders: a camp fire on the drain)
+      { const skin = std(0x6e756c, { roughness: 0.32, metalness: 0.05 }), nail = std(0x3c3a34, { roughness: 0.4 }), H = G.drainHands;
+        const part = (geo, mat, x, y, z, host) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); host.add(m); return m; };
+        const wrist = new THREE.Group(); wrist.position.set(0, 0.2, 0); wrist.rotation.set(0.35, 0.5, 0.12); H.add(wrist); H.userData.wrist = wrist;
+        part(new THREE.LatheGeometry([[0.044, -0.3], [0.041, -0.18], [0.033, -0.07], [0.028, 0], [0.03, 0.02]].map(([a, b]) => new THREE.Vector2(a, b)), 14), skin, 0, 0, 0, wrist).scale.z = 0.8;
+        const palm = new THREE.Group(); palm.position.y = 0.02; palm.rotation.x = 0.75; wrist.add(palm);
+        part(new THREE.SphereGeometry(0.046, 14, 10), skin, 0, 0.045, 0, palm).scale.set(0.92, 1.12, 0.36);
+        part(new THREE.SphereGeometry(0.02, 10, 8), skin, 0.028, 0.028, -0.008, palm).scale.set(0.9, 1.5, 0.7);
+        const joint = (host, x, y, z, rx, rz, L, w) => { const a = new THREE.Group(); a.position.set(x, y, z); a.rotation.set(rx, 0, rz); host.add(a); part(new THREE.CapsuleGeometry(w, L, 4, 8), skin, 0, L / 2, 0, a); return a; };
+        const fs = []; [[-0.03, 0.084, 0.2, 0.026], [-0.011, 0.094, 0.07, 0.031], [0.01, 0.092, -0.06, 0.029], [0.029, 0.08, -0.2, 0.022]].forEach(([x, y, rz, L], k) => {
+          const a = joint(palm, x, y, 0, -0.22 - k * 0.07, rz, L, 0.0082), b = joint(a, 0, L, 0, -0.42, 0, L * 0.66, 0.0076), c = joint(b, 0, L * 0.66, 0, -0.34, 0, L * 0.5, 0.0068);
+          part(new THREE.BoxGeometry(0.009, 0.012, 0.002), nail, 0, L * 0.5 + 0.001, 0.0062, c); fs.push(a, b); });
+        { const a = joint(palm, 0.04, 0.03, -0.006, -0.35, -0.95, 0.028, 0.0098), b = joint(a, 0, 0.028, 0, -0.2, 0.3, 0.022, 0.0086); part(new THREE.BoxGeometry(0.011, 0.013, 0.002), nail, 0, 0.022, 0.0075, b); fs.push(a); }
+        H.userData.f = fs.map((o) => [o, o.rotation.x]); }
       box('JIMU', 7.3, 9.07, 0.7, 0.5, 0.03, M.dark, 1.3, false); plane('JIMU', 7.3, 9.09, 0.62, 0.42, M.cream, 1.55);
       for (let i = 0; i < 5; i++) flat('JIMU', 7.0 + i * 0.5, 10.4 + (i % 2) * 0.6, 0.22, 0.3, M.papers[(i + 1) % 5], 0.01 + i * 0.001, i);
     }
@@ -690,7 +703,7 @@ export function installHospital(ext, G) {
       if (G.genOn) { G.genFly.rotation.x += dt * 18; G.gaugeNeedle.rotation.z = -0.4 + Math.sin(t * 0.3) * 0.05; } else G.gaugeNeedle.rotation.z = 0.9 + Math.sin(t * 7) * 0.04;
       if (G.hearseOpen != null) for (const L of G.hearse) L.hold.rotation.y = L.s * -G.hearseOpen * 1.3;
       if (G.hina && G.hina.root.visible) { if (G.hinaFloor === ctx.floor && ctx.camera.position.distanceTo(G.hina.root.position) < 7) G.hina.lookAt(ctx.camera.position); else G.hina.lookAt(null); G.hina.update(dt); }
-      if (G.drainHands.visible) G.drainHands.children.forEach((a, i) => { a.rotation.x = Math.sin(t * 2 + i) * 0.5; });
+      if (G.drainHands.visible) { const u = G.drainHands.userData; u.wrist.position.y = 0.2 + Math.sin(t * 0.7) * 0.012; u.f.forEach(([o, x], i) => { o.rotation.x = x - 0.16 * (0.5 + 0.5 * Math.sin(t * 0.9 - i * 0.35)); }); }
     } }, inst: null });
   });
 }

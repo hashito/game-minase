@@ -444,7 +444,7 @@ export function installChimera(ext, G) {
   G.syncRoute = () => {
     if (ctx.floor !== 0) return;
     const c = ctx.camera.position, r = ctx.world.roomAt(c.x, c.z);
-    if (SHORT.has(r)) G.setRoute('short'); else if (LONG.has(r) || (r === 'P2' && c.x < 1.4)) G.setRoute('long');
+    if (SHORT.has(r)) G.setRoute('short'); else if (LONG.has(r) || (r === 'P2' && c.x < 1.4) || (r === 'P4B' && c.x < 3.2)) G.setRoute('long');
   };
   // ---- 1.5.0 (#18): she comes up ahead of you ----
   function goAhead(ps) {

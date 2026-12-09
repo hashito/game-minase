@@ -35,7 +35,11 @@ export function installStory(ext, G) {
   const flag = (k) => ctx.state.flags.includes(k);
   const setFlag = (k) => { if (!flag(k)) ctx.setFlag(k, { silent: true }); };
   const talk = (key, title) => ctx.talk(key, { title: title || '水無瀬病院' });
-  const say = (k, sec) => ctx.monologue(W[k], sec ?? Math.min(9, 2.4 + W[k].length * 0.09));
+  // 1.9.0: what is said must be about now. A thought that matters this second empties the line first (in the chase the remarks of the rooms behind were still
+  // coming, 20 s late); caught and put back, nothing of before is said on
+  const NOW = new Set(['chase_go', 'chase_dark', 'chase_low', 'chase_ahead', 'chase_fork', 'chase_fork_open', 'qt_chase', 'qt_rise', 'qt_over', 'qt_wash', 'qs_open_run', 'seal_go', 'lesson_start', 'gate_look']);
+  const hush = () => { const L = ctx && ctx.ui && ctx.ui.sayLine; if (!L || !Array.isArray(L.q)) return; L.q.length = 0; if (L.cur && L.arm && L.now) { L.cur.hideAt = L.cur.readyAt = L.now(); L.arm(); } };
+  const say = (k, sec) => (NOW.has(k) && hush(), ctx.monologue(W[k], sec ?? Math.min(9, 2.4 + W[k].length * 0.09)));
   const ans = (k) => ctx.answer(W[k]);
   const task = (id) => ctx.data.tasks.find((t) => t.id === id);
   const tryDone = (id) => { if (!done(id) && ctx.canStart(task(id)) === true) { ctx.completeTask(id); return true; } return false; };
@@ -296,6 +300,7 @@ export function installStory(ext, G) {
   }
   ext.on('stage:up', ({ level }) => { if (level === 'L3') later(() => ctx.controlHintClose && ctx.controlHintClose(), 60); });
   ext.on('player:respawn', () => {
+    hush();
     if (done('T_JAR') && !done('T_ESCAPE') && snap) {
       if (ctx.fp && ctx.state.room !== 'P2') ctx.fp.crouching = false;   // back on your feet to run
       for (const [id, v] of Object.entries(snap.posts)) G.setPost(id, v >= 0, Math.max(0, v));

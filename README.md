@@ -23,13 +23,22 @@ Turning a valve (止水弁) in the passage drains a dry band across the floor; s
   `chimera.js` (あれ on the passage line), `people.js` (あれ and ひなた), `story.js` (tasks, events, endings), `words.js` (the protagonist's
   lines), `answers.js` (the game's own "not yet" answers), `test-scenes.js` (`?scene=<id>`).
 - Whole-game check (headless, real keys, every ending):
-  `PLAY_END=name|return|give node tools/probe.mjs --qa --out D:/minase-stages/play-e3 --steps tools/play/full.mjs`
+  `PLAY_END=name|return|give|ren [PLAY_WAY=short|long] node tools/probe.mjs --qa --out D:/minase-stages/play-e3 --steps tools/play/full.mjs`
 - Plan: `docs/brief.md`.
+- 1.9.0: the cistern (`js/ext/cistern.js`, rooms Q1 / QT / Q3) is the second way back; あれ has two lines (`water.route` / `routeShort`, `G.setRoute`) and swims in it
+  (`chimera.js swimStep`). What was weak in 1.8.1 and what was changed: `docs/director-1.9.0.md`.
+
+## /dot-fps は 1.8.1 のまま（凍結）
+
+`/dot-fps` はクリア済みの版。利用者の OK なしに変えない。`npm run build` は普通版を `public/normal/` に作り（`index.html` は `<base href="/normal/">`）、`/dot-fps` が読む
+1.8.1 のファイル 789 個を git の `7c9f07c` から取り出し、`frozen/manifest.json` の sha256 と一つずつ照らす（`tools/build-frozen.mjs`、違えばビルドが止まる）。
+公開中のサイトとの照合は `node tools/check-frozen.mjs https://minase.autoarticles.net`。`js/` `css/` `data/` `assets/` を直しても `/dot-fps` には届かない。
+`tools/build-dot.mjs` は今のビルドでは使わない（ドット版を作り直すと決めたときだけ）。`/dot`（見下ろし版）は公開していない。
 
 <!-- scene-links:start -->
 ## ドット版（一人称）/dot-fps
 
-同じゲーム（物語・データ・声・写真）を、ドット絵の一人称3Dで描く版。`npm run build` が `public/` と `public/dot-fps/` の両方を作り、一度の firebase deploy で両方が出る（`tools/build-dot.mjs`, `dot/`）。
+同じゲーム（物語・データ・声・写真）を、ドット絵の一人称3Dで描く版。（1.8.1 までの作り方。今は下の「凍結」）`npm run build` が `public/` と `public/dot-fps/` の両方を作り、一度の firebase deploy で両方が出る（`tools/build-dot.mjs`, `dot/`）。
 
 - 家具・小物・M2の専用パーツ: game-kit スプライトスタック図鑑から `python tools/dot/stacks.py --kit <game-kit main>` で `dot/assets/stacks/` に書き出し、部屋ごとの置き場所は `dot/data/props.json`（`node tools/dot/check-props.mjs` で扉・ひなたの通り道との重なりを確認）
 - ひなたと「あれ」: kit の共通リグとモーション（`tools/dot/figures.json` → kit `motion_frames.py` → `dot/assets/figures/`）

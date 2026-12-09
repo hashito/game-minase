@@ -89,6 +89,15 @@ export function installDress(ext, G) {
       g.strokeStyle = 'rgba(96,52,24,0.45)'; g.lineWidth = 4; for (const x of [34, 150, 238]) { g.beginPath(); g.moveTo(x, 60); g.lineTo(x + 3, 60 + (x % 7) * 22 + 40); g.stroke(); }
     });
     repaint('S_KEYBOX', 260, 120, (g, w, h) => { g.fillStyle = '#b79a3c'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c1c1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = F(34); g.fillText('鍵', w / 2, 40); g.font = F(19); g.fillText('受付で管理すること', w / 2, 88); });
+    repaint('S_DESK', 512, 340, (g, w, h) => {   // the plan on the office desk: the passages under this hospital, the cistern beside them, a ring in red pencil round the specimen room
+      g.fillStyle = '#cfc9b4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(90,70,40,${0.03 + (i % 5) * 0.012})`; g.fillRect((i * 137) % w, (i * 71) % h, 2, 2); }
+      g.strokeStyle = '#34507c'; g.fillStyle = '#34507c'; g.lineWidth = 3; g.strokeRect(14, 14, w - 28, h - 28); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = F(22); g.fillText('水無瀬病院　地下　配管図', 30, 46);
+      g.lineWidth = 3; g.strokeRect(40, 190, 92, 96); g.strokeRect(384, 80, 88, 70); g.strokeRect(204, 200, 150, 56);
+      g.lineWidth = 8; g.beginPath(); g.moveTo(132, 206); g.lineTo(166, 206); g.lineTo(166, 110); g.lineTo(384, 110); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(132, 232); g.lineTo(204, 232); g.moveTo(354, 232); g.lineTo(420, 232); g.lineTo(420, 150); g.stroke();
+      g.font = F(17); g.fillText('本館', 66, 244); g.fillText('貯水槽', 252, 235); g.fillText('標本室', 400, 122); g.fillText('渡り通路', 226, 98);
+      for (const [x, y] of [[166, 160], [250, 110], [330, 110], [204, 232], [354, 232]]) { g.beginPath(); g.arc(x, y, 8, 0, 7); g.fillStyle = '#cfc9b4'; g.fill(); g.lineWidth = 3; g.stroke(); }
+      g.strokeStyle = '#a3291e'; g.lineWidth = 5; g.beginPath(); g.ellipse(428, 115, 62, 52, 0.1, 0, 6.6); g.stroke(); g.fillStyle = 'rgba(70,52,28,0.22)'; g.beginPath(); g.ellipse(120, 300, 150, 46, 0.2, 0, 7); g.fill();
+    });
     const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
     const solids = [];
     const mesh = (geo, mat, x, y, z, parent = grp) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
