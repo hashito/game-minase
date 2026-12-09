@@ -118,9 +118,9 @@ export function installCistern(ext, G) {
     for (const z of [T.z0 + 0.35, T.z1 - 0.35]) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.16), G.M.emergOff); box.position.set(T.x, y0 + 2.5, z); grp.add(box);
       const glow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.1), G.M.emerg); glow.position.set(T.x, y0 + 2.43, z); glow.visible = false; grp.add(glow);
-      const e = { room: 'QT', floor: 0, x: T.x, y: y0 + 2.2, z, i: 0, d: 16 }; (W.lamps || []).push(e); G.qtLamps.push({ e, glow });
+      const e = { room: 'QT', floor: 0, x: T.x, y: y0 + 2.2, z, i: 0, d: 12 }; (W.lamps || []).push(e); G.qtLamps.push({ e, glow });
     }
-    G.qtLight = (on) => { for (const L of G.qtLamps) { L.e.i = on ? 9 : 0; L.glow.visible = on; } };
+    G.qtLight = (on) => { for (const L of G.qtLamps) { L.e.i = on ? 8 : 0; L.glow.visible = on; } };
     // the eye: up on the walkway; in an emptied chamber on the grating just above its water line
     const sill = G.sillLiftAt;
     G.sillLiftAt = (x, z) => {
