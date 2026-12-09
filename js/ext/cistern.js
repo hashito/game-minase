@@ -20,6 +20,15 @@ function gratingTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
+/** four planks and two battens, wet at the foot */
+function crateTex() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 4; i++) { g.fillStyle = ['#57452f', '#4e3d2a', '#5d4a33', '#4a3a28'][i]; g.fillRect(0, i * 32, 128, 31); g.fillStyle = 'rgba(20,14,8,0.35)'; for (let k = 0; k < 5; k++) g.fillRect((k * 37 + i * 19) % 110, i * 32 + 5 + k * 5, 34, 1); g.fillStyle = '#15100a'; g.fillRect(0, i * 32 + 30, 128, 2); }
+  g.fillStyle = '#433422'; g.fillRect(4, 0, 15, 128); g.fillRect(109, 0, 15, 128); g.fillStyle = '#1a1510'; for (let i = 0; i < 4; i++) for (const x of [10, 115]) g.fillRect(x, i * 32 + 14, 3, 3);
+  const w = g.createLinearGradient(0, 70, 0, 128); w.addColorStop(0, 'rgba(0,0,0,0)'); w.addColorStop(1, 'rgba(8,10,8,0.55)'); g.fillStyle = w; g.fillRect(0, 70, 128, 58);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export function installCistern(ext, G) {
   const T = TANK;
   /** the chamber (a post with a gap) under (x, z), or null */
@@ -80,9 +89,30 @@ export function installCistern(ext, G) {
     for (const z of [-71.5, -54.6]) bx(stone, T.x0 + 0.5, 1.5, z, 0.36, 3.0, 0.36);
     const pipes = []; for (const [x, y, r] of [[T.x0 + 0.2, 2.5, 0.12], [T.x0 + 0.2, 2.15, 0.07], [T.x1 - 0.2, 2.45, 0.14]]) { const g = new THREE.CylinderGeometry(r, r, T.z1 - T.z0 - 0.3, 10); g.rotateX(Math.PI / 2); g.translate(x, y0 + y, (T.z0 + T.z1) / 2); pipes.push(g); }
     // the crate on the platform, where the phone lies
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), new THREE.MeshStandardMaterial({ color: 0x5c4a34, roughness: 0.95 })); crate.position.set(1.15, y0 + T.top + 0.24, iz - 0.1); crate.rotation.y = 0.15; crate.name = 'cistern-crate'; grp.add(crate);
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), new THREE.MeshStandardMaterial({ color: 0xffffff, map: crateTex(), roughness: 0.95 })); crate.position.set(1.15, y0 + T.top + 0.24, iz - 0.1); crate.rotation.y = 0.15; crate.name = 'cistern-crate'; grp.add(crate);
     solid(1.15, iz - 0.1, 0.6, 0.6);
     for (const [geos, m, name] of [[decks, deckM, 'cistern-deck'], [frames, steel, 'cistern-frames'], [rails, rail, 'cistern-rails'], [stone, concrete, 'cistern-stone'], [pipes, steel, 'cistern-pipes']]) { const o = new THREE.Mesh(mergeGeometries(geos), m); o.name = name; o.receiveShadow = true; grp.add(o); }
+    // what the player can read on the walls is really there: the 7s scratched into the concrete beside the platform, the two water lines of the back passage
+    const decal = (w, h, pw, ph, x, y, z, draw, name) => {
+      if (typeof document === 'undefined') return;
+      const c = document.createElement('canvas'); c.width = w; c.height = h; let r = 7; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280); draw(c.getContext('2d'), w, h, rnd);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.95 })); m.position.set(x, y0 + y, z); m.rotation.y = Math.PI / 2; m.renderOrder = 2; m.raycast = () => {}; m.name = name; grp.add(m);
+    };
+    decal(512, 512, 1.7, 1.15, T.x0 + 0.088, 1.5, -62.45, (g, w, h, rnd) => {
+      let y = 22, size = 20; g.lineCap = 'round';
+      while (y + size < h - 8) {
+        for (let x = 14 + rnd() * 20; x + size * 0.7 < w - 8; x += size * (0.95 + rnd() * 0.5)) {
+          const k = size / 120, j = () => (rnd() - 0.5) * size * k * 0.9;   // neat at the top, crooked at the bottom
+          for (const [c, o, lw] of [['rgba(14,14,12,0.85)', 1.6, 3.2 + k * 3], ['rgba(206,204,190,0.9)', 0, 1.6 + k * 2]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x + o, y + o); g.lineTo(x + size * 0.62 + o, y + o + j() * 0.4); g.lineTo(x + size * 0.22 + o + j(), y + size + o); g.stroke(); }
+        }
+        y += size * 1.28; size *= 1.3;
+      }
+    }, 'cistern-seven');
+    decal(512, 384, 2.6, 1.95, 3.688, 1.62, -47.0, (g, w, h, rnd) => {
+      for (const [yy, a, th] of [[h * 0.66, 0.6, 16], [h * 0.12, 0.75, 22]]) { const gr = g.createLinearGradient(0, yy - 5, 0, yy + th * 3); gr.addColorStop(0, `rgba(62,34,12,${Math.min(1, a * 1.35)})`); gr.addColorStop(0.25, `rgba(62,34,12,${a * 0.7})`); gr.addColorStop(1, 'rgba(74,46,22,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= w; x += 16) g.lineTo(x, yy + Math.sin(x * 0.05) * 2 + rnd() * 4); g.lineTo(w, yy + th * 3); g.lineTo(0, yy + th * 3); g.fill(); }
+      for (const x0 of [96, 214, 372]) for (let f = 0; f < 4; f++) { const x = x0 + f * 9; g.strokeStyle = 'rgba(16,14,12,0.85)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, h * 0.02 + f * 3); g.quadraticCurveTo(x + 4, h * 0.1, x - 3 + rnd() * 8, h * (0.24 + rnd() * 0.08)); g.stroke(); }
+    }, 'cistern-line');
     // a small green lamp over each end (lit with the generator): the way out can be seen from the other side
     G.qtLamps = [];
     for (const z of [T.z0 + 0.35, T.z1 - 0.35]) {

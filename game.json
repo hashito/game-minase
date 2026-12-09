@@ -134,8 +134,7 @@
   "portraits": {
     "ひなた": "assets/photos/face-hinata.webp",
     "黒木": "assets/photos/face-kuroki.webp",
-    "浅井早苗": "assets/photos/face-asai.webp",
-    "蓮": "assets/photos/face-ren.webp"
+    "浅井早苗": "assets/photos/face-asai.webp"
   },
   "deaths": {
     "default": {
