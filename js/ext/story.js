@@ -600,7 +600,7 @@ export function installStory(ext, G) {
       // 1.5.0 (3rd play test #6): every line about a sound comes after the sound, near and loud enough to hear where it is
       case 'drip': ctx.cueThenSay(() => noise('drip', ahead(4), 6), W.ev_drip, { lead: 1.2, sec: 5 }); break;
       case 'hair': say('ev_hair', 4); break;
-      case 'flick': flick = 1.4; voice('whisper1', ahead(8)); say('ev_flick', 4); break;
+      case 'flick': flick = 1.4; voice('whisper1', ahead(5)); say('ev_flick', 4); break;
       // 1.6.0 (4th play test #4 「振り向いても～は実際に自分が振り向いた場合に表示」「音が実際にするように」): the sound plays 3.5 m behind you on
       // the way you came (kit ctx.cueBehind), loud and placed; the line comes only when you turn to look
       case 'clang': ctx.cueBehind((p) => { noise('thud', { x: p.x, y: 2.4, z: p.z }, 2); ctx.audio && ctx.audio.noise && ctx.audio.noise('rattle', { pos: { x: p.x, y: 2.4, z: p.z } }); ctx.body && ctx.body.play && ctx.body.play('stagger'); }, W.ev_clang, { place: behind, sec: 4 }); break;
@@ -608,7 +608,7 @@ export function installStory(ext, G) {
       case 'hands': say('ev_hands', 5); break;
       // 1.5.0 (3rd play test #1 「すっと消える」): she wades across the far end with a wrong gait, stops, turns her head to you, and is pulled
       // under (chimera.js mode 'cross'); the line comes once she is gone
-      case 'cross': quiet(6); later(() => G.ghostStart('cross', G.project(-17.6, -46.5).s, { speed: 0 }), 1500); later(() => say('ev_cross', 4), 6900); break;
+      case 'cross': quiet(8); later(() => G.ghostStart('cross', G.project(-17.6, -46.5).s, { speed: 0 }), 1500); later(() => say('ev_cross', 4), 6900); break;
       case 'water': noise('splash', { x: c.x, y: 0.2, z: c.z }, 2); say('ev_water', 5); break;
       case 'splash': ctx.cueBehind((p) => { noise('splash', { x: p.x, y: 0.35, z: p.z }, 3); const wy = G.waterYAt && G.waterYAt(p.x, p.z); if (wy != null && G.wake) for (let i = 0; i < 3; i++) G.wake(p.x + (Math.random() - 0.5) * 0.5, wy, p.z + (Math.random() - 0.5) * 0.5, true); }, W.ev_splash, { place: behind, sec: 4 }); break;
       case 'float': say('ev_float', 5); break;

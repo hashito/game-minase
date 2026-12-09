@@ -1,4 +1,4 @@
-/* game-kit 843bf1cf: css/kit.css — edit in game-kit and run tools/kit-sync.js */
+/* game-kit ba003b35: css/kit.css — edit in game-kit and run tools/kit-sync.js */
 /* game-kit: shared styles for first-person browser games (windows, HUD, buttons, touch controls,
    status chips, steppers, kanban, app-like software screens, tabs, stamps, share buttons; at the end
    progression pg-*, sim UI nt-/tb-/dl-/ch-*, journal jr-* / stream veil st-* / hiding hd-*, chat cx-*).
@@ -2838,6 +2838,7 @@ body.touch .hb-tab { min-height: var(--gf-hit, 44px); } /* (U13) the notebook's 
 .tm-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--gf-danger, #c0502a); }
 @media (max-width: 640px) { .tm-tab { padding: 3px 7px; flex: 1 1 auto; justify-content: center; flex-direction: column; gap: 1px; } .tm-tab .tm-lb { display: none; } .tm-sb { display: block; font-size: 11px; line-height: 1.2; white-space: nowrap; } .tm-tab .tm-badge { position: absolute; top: 2px; right: 2px; } .tm-tabs { padding-left: var(--gf-space-2, 8px); padding-right: var(--gf-space-2, 8px); } .tm-content, .wm-body { padding: var(--gf-space-3, 12px); } }
 @media (max-height: 520px) { .tm-tab { padding: 3px 7px; flex: 1 1 auto; justify-content: center; flex-direction: column; gap: 1px; } .tm-tab .tm-lb { display: none; } .tm-sb { display: block; font-size: 11px; line-height: 1.2; white-space: nowrap; } .tm-tab .tm-badge { position: absolute; top: 2px; right: 2px; } .tm-tabs { padding-left: var(--gf-space-2, 8px); padding-right: var(--gf-space-2, 8px); } }   /* a landscape phone: inactive tabs are icons too, so 言葉の記録 is not cut off at the right (tekkyo, urakawa) */
+@media (max-width: 440px) { .tm-tabs { padding-left: 6px; padding-right: 6px; gap: 2px; } .tm-tab { flex: 1 1 0; min-width: 0; padding: 3px 2px; } }   /* 1.48.3: seven tabs fit a 390 px phone (the last one was off screen) */
 
 /* pause menu */
 .pm { display: flex; flex-direction: column; gap: var(--gf-space-3, 12px); width: 100%; max-width: 520px; margin: 0 auto; padding: var(--gf-space-2, 8px) 0; }

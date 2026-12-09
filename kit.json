@@ -1,5 +1,5 @@
 {
-  "kit": "64d6d0cc",
+  "kit": "ba003b35",
   "dest": "js/kit",
   "modules": [
     "game-core",
@@ -249,7 +249,7 @@
     "js\\kit\\text-contrast.js": "1df5e0dc7e4e",
     "js\\kit\\chat.js": "c7175f27fd29",
     "js\\kit\\chat-ext.js": "479bbd365615",
-    "css/kit.css": "d8241cc8281e",
+    "css/kit.css": "bab0eb1d2747",
     "css\\theme.css": "1efaa7d1672b",
     "css\\themes.css": "3d37bee4806c",
     "css\\shell.css": "c46f212be98a",
