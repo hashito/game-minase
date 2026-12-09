@@ -311,7 +311,7 @@ export function installStory(ext, G) {
     if (G.pourFrom) for (const [x, z, r] of [[8.9, -92, 'P5'], [-17.6, -61, 'P3'], [-17.6, -74, 'P3'], [2.6, -20, 'P1'], [-9, -81.8, 'P4A']]) G.pourFrom(x, z, r, 16);
     apply();
     { const d = door('D_END'); if (d && !d.isOpen) d.open(); }   // the way out stands open (she pushed it as she rose)
-    takeSnap(); chaseFrom(0, 5.0);   // 5 s: time to turn, see what rises out of the tank, and still run
+    takeSnap(); chaseFrom(0, 6.5);   // 6.5 s (1.9.1, 5 before the close-up): she is seen up to 4.7 s, then the same time as before to turn and run
     G.cp = null; ctx.checkpoint = CP_START;
     if (ctx.lookTo) ctx.lookTo({ x: 6.9, y: ctx.world.floorY(0) + 1.3, z: -104 }, { sec: 1.6 });   // #20: you see her rise, every time
     { const back = closeup({ x: 6.9, y: ctx.world.floorY(0) + 0.9, z: -104 }, 40, 1700, 3.0); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
