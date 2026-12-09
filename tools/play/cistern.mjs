@@ -11,18 +11,25 @@ export async function crossTank(api, o = {}) {
     for (let i = 0; i < 24 && !(await G(`mn.gapDry(mn.posts.get('${id}'))`)); i++) await sleep(150);
     log('  valve', id, '|', pr, JSON.stringify(await st())); if (o.shots) await shot(tag);
   };
+  const z0 = (await H.pos()).z, near = (z) => z0 < z;   // caught on the way: goes on from the checkpoint
   if (o.shots) { await H.face(4.6, -60, 0.7); await sleep(300); await shot('qt-in'); }
-  await walk(4.6, -70.2); await valve('K_QA', 4.6, -69.5, 'qa-dry'); await walk(4.6, -65.9); if (o.shots) { await H.face(6.5, -68.5, 0.6); await sleep(200); await shot('qa-back'); }
+  if (near(-66)) { await walk(4.6, -70.2); await valve('K_QA', 4.6, -69.5, 'qa-dry'); await walk(4.6, -65.9); if (o.shots) { await H.face(6.5, -68.5, 0.6); await sleep(200); await shot('qa-back'); } }
   log('  over A', JSON.stringify(await st()));
   if (o.phone) {
     await walk(4.7, -63); await H.face(1.2, -63, 1.1); await sleep(300); await shot('branch'); await valve('K_QC', 3.9, -63, 'qc-dry'); await walk(1.75, -63.0, { near: 0.3 }); log('  use', await H.use(1.25, -63, 1.14), await G('g.state.inv.join(" ")'));
     await shot('platform'); await H.idle(); if (!(await G("mn.gapDry(mn.posts.get('K_QC'))"))) await valve('K_QC', 2.0, -63, 'qc-again'); await walk(4.6, -63); log('  back on the walkway', JSON.stringify(await st()));
   }
-  await walk(4.6, -60.0); await valve('K_QB', 4.6, -59.3, 'qb-dry'); await walk(4.6, -55.8); await walk(4.6, -50.5); log('  off the walkway', JSON.stringify(await st()));
+  if (near(-56)) { await walk(4.6, -60.0); await valve('K_QB', 4.6, -59.3, 'qb-dry'); await walk(4.6, -55.8); await walk(4.6, -50.5); } log('  off the walkway', JSON.stringify(await st()));
   if (run) { await walk(4.6, -49.2); await H.face(...(await G("(() => { const P = mn.posts.get('K_Q3').def; return [P.x, P.z]; })()")), 1.2); await sleep(150); log('  Q3 valve |', await H.prompt()); await p.key('KeyE'); await sleep(300); }
   await walk(4.7, -42.6); await walk(4.5, -41.8); await H.face(3.6, -41.8, 1.2); await sleep(250); const pr = await H.prompt(); if (o.shots) await shot('bolt');
   if (/閂|開ける/.test(pr)) { await p.key('KeyE'); await sleep(700); if (/閂/.test(pr) && /開ける/.test(await H.prompt())) await p.key('KeyE'); } log('  door |', pr);
   await sleep(500); await walk(2.6, -41.8); log('  through', JSON.stringify(await st()));
+}
+/** back over the cistern from the opened back door (P2) to the passage (P4B), nobody behind you */
+export async function crossBack(api) {
+  const { p, G, sleep } = api, H = helpers(api);
+  const valve = async (id, z) => { await H.face(4.6, z, 1.3); await sleep(200); await p.key('KeyE'); for (let i = 0; i < 24 && !(await G(`mn.gapDry(mn.posts.get('${id}'))`)); i++) await sleep(150); };
+  await H.route([[4.5, -41.8], [4.6, -51], [4.6, -55.8]]); await valve('K_QB', -56.5); await H.route([[4.6, -60], [4.6, -65.9]]); await valve('K_QA', -66.6); await H.route([[4.6, -70.2], [4.6, -79.2], [4.6, -82]]);
 }
 export default async (api) => {
   const { p, G, sleep, log, shot } = api, H = helpers(api);

@@ -1,12 +1,14 @@
 // The whole game from the title through real input (keys inside the page; mini games are done at once with ?qa=1):
 //   node tools/probe.mjs --qa --out D:/minase-stages/play-e3 --steps tools/play/full.mjs
-// PLAY_END = name (E3: the diary pages on the way, default) | return (E2) | give (E1). PLAY_UPTO = L2 | L3 | L4 stops early.
+// PLAY_END = name (E3: the diary pages on the way, default) | return (E2) | give (E1) | ren (E4: 蓮's phone from the cistern before the jar, the short way back).
+// PLAY_WAY = short | long (the way back; default short for ren, long for the others). PLAY_UPTO = L2 | L3 | L4 stops early.
 // Every key point gets a screenshot.
 import { helpers } from './lib.mjs';
+import { crossTank, crossBack } from './cistern.mjs';
 
 export default async (api) => {
   const { p, G, sleep, log, shot } = api, H = helpers(api);
-  const END = process.env.PLAY_END || 'name', PAGES = END === 'name', UPTO = process.env.PLAY_UPTO || '';
+  const END = process.env.PLAY_END || 'name', PAGES = END === 'name', SHORT = (process.env.PLAY_WAY || (END === 'ren' ? 'short' : 'long')) === 'short', UPTO = process.env.PLAY_UPTO || '';
   const st = async (tag) => log(tag, await G(`({ room: g.state.room, n: g.state.tasks.length, last: g.state.tasks.slice(-3), level: g.prog.index, prompt: document.getElementById('prompt').textContent, ended: g.state.ended, inv: g.state.inv.join(" "), deaths: mn.deaths || 0 })`));
   const must = async (task) => { for (let i = 0; i < 12 && !(await G(`g.state.tasks.includes('${task}')`)); i++) { await sleep(500); await H.idle(800); } const ok = await G(`g.state.tasks.includes('${task}')`); if (!ok) throw new Error(`ERROR ${task} not done: ${JSON.stringify(await G('({ room: g.state.room, tasks: g.state.tasks, prompt: document.getElementById("prompt").textContent, pos: [g.camera.position.x, g.camera.position.z] })'))}`); };
   // ?qa=1: ctx.choose opens nothing and answers window.__gfChoice at once, so the answers are queued before the [E] that asks
@@ -68,6 +70,10 @@ export default async (api) => {
   await use(2.0, -81.8, 1.15, 'valve lesson'); await sleep(3500); await H.idle(); await shot('lesson-press');
   for (let i = 0; i < 60 && !(await G('g.state.tasks.includes("T_POST")')); i++) { await sleep(500); await H.idle(500); }
   await H.idle(); await must('T_POST'); log('  lesson', JSON.stringify(await ghost()));
+  if (END === 'ren') {
+    await H.walkTo(4.6, -82.0); await H.door(4.6, -81, 4.6, -79.2); await H.walkTo(4.6, -72.8); await crossTank(api, { phone: true, shots: true }); await must('T_SQ3'); await st('side trip');
+    await crossBack(api); await H.idle(); log('  back in the passage', await G('g.state.room'));
+  }
   await H.walkTo(8.9, -82.0); await H.walkTo(9.0, -84.8); await use(9.95, -84.8, 1.3, 'T_LAMP4'); await must('T_LAMP4');
   if (PAGES) { await H.walkTo(9.0, -96.5); await use(8.25, -96.5, 0.42, 'PAGE3'); }
   await H.walkTo(9, -98.8); await H.door(9, -100, 9, -101.6); await H.idle(); await must('T_HYOHON');
@@ -110,13 +116,14 @@ export default async (api) => {
   for (const [x, z] of VALVES) sCache.set(x + ',' + z, await G(`mn.project(${x}, ${z}).s`));
   const runTo = (x, z, o = {}) => H.walkTo(x, z, { run: true, onStep, ...o });
   // the way back as waypoints [x, z, crouch, tag]; after a death the run goes on from the waypoint nearest the checkpoint
-  const WAY = [[9, -100.2, 0], [9, -82.2, 0, 'P5'], [-17.3, -81.4, 0, 'P4'], [-17.6, -46.0, 0], [-17.6, -41.8, 0, 'P3'], [-5.0, -41.8, 1], [2.6, -41.8, 1, 'P2'], [2.6, -30, 0], [2.6, -1.8, 0], [2.6, 1.2, 0, 'P1']];
+  const WAY = SHORT ? [[9, -100.2, 0], [9, -82.2, 0, 'P5'], [4.6, -82.0, 0], [4.6, -79.2, 0, 'Q'], [2.6, -30, 0], [2.6, -1.8, 0], [2.6, 1.2, 0, 'P1']] : [[9, -100.2, 0], [9, -82.2, 0, 'P5'], [-17.3, -81.4, 0, 'P4'], [-17.6, -46.0, 0], [-17.6, -41.8, 0, 'P3'], [-5.0, -41.8, 1], [2.6, -41.8, 1, 'P2'], [2.6, -30, 0], [2.6, -1.8, 0], [2.6, 1.2, 0, 'P1']];
   let pressedF = false, wi = 0, deaths0 = await G('mn.deaths || 0');
   for (let guard = 0; wi < WAY.length && guard < 60; guard++) {
     const [x, z, low, tag] = WAY[wi];
     if (wi === 2 && !pressedF) { pressedF = true; await shot('chase-dark'); await p.key('KeyF'); await sleep(200); }   // 「[F] で、叩いてつけ直せる」
     await crouch(!!low);
     const abort = async () => (await G('mn.deaths || 0')) > deaths0;   // caught: stop walking the old line from the checkpoint
+    if (SHORT && wi === 3) { if (await H.walkTo(4.6, -82.0, { run: true })) await H.door(4.6, -81, 4.6, -79.2); for (let i = 0; i < 5; i++) { await H.walkTo(4.6, Math.max(-72.8, (await H.pos()).z), { run: true }); await crossTank(api, { chase: true, shots: !i }); const c = await H.pos(); if (c.x < 3.4 && c.z > -43) break; await H.idle(); log('  the short way again from', JSON.stringify(c)); } deaths0 = await G('mn.deaths || 0'); log('  chase Q', JSON.stringify(await ghost())); wi = 4; continue; }
     const ok = low ? await H.walkTo(x, z, { near: 0.5, abort }) : await runTo(x, z, { abort });
     const d = await G('mn.deaths || 0');
     if (d > deaths0) {   // caught: back at the checkpoint; go on from the nearest waypoint
@@ -146,7 +153,7 @@ export default async (api) => {
   } else {
     await H.route([[3.0, 10.4], [3.0, 7.5], [9.0, 7.5]]); await H.door(9, 9, 9, 10.4);
     await H.walkTo(10.9, 13.4); await use(10.9, 14.5, 1.0, 'T_LEDGER'); await must('T_LEDGER'); await H.idle(); await shot('ledger');
-    await H.walkTo(8.0, 13.4); await pre(['ren', 'father', 'father', 'katsuragi', 'stitched', 'father']); await use(7.2, 14.5, 0.75, 'T_THINK'); await sleep(800);
+    await H.walkTo(8.0, 13.4); await pre(['ren', 'father', 'father', 'katsuragi', 'father']); await use(7.2, 14.5, 0.75, 'T_THINK'); await sleep(800);
     await H.idle(1500); await H.idle(1500); log('  think answers left', await G('window.__gfQ.length'), 'wrong', await G('mn.wrong'));
     await H.idle(); await must('T_THINK'); await shot('think-done');
     if (PAGES) {
@@ -155,8 +162,14 @@ export default async (api) => {
       await H.route([[9.4, 4.9], [10.0, 7.5], [9.0, 7.5], [9.0, 10.4]]);
     }
     await H.walkTo(9.0, 10.5); await pre(['yes']); await use(9.0, 11.6, 0.15, 'T_RETURN'); await sleep(800); await H.idle(); await must('T_RETURN'); await shot('returned');
+    if (END === 'ren') {
+      await H.walkTo(9.0, 10.4); await H.door(9, 9, 9.0, 7.5); await H.route([[16.0, 7.5], [16.0, 10.5], [15.4, 12.0], [18.2, 12.0]]);
+      await use(19.5, 12.0, 1.0, 'ladder up'); await sleep(1500); await H.idle(); await H.route([[16.0, 13.6], [16.0, 16.5], [3.0, 16.5], [3.0, 19.0], [3.0, 24.5]]);
+      await pre(['ren']); await use(3.0, 25.65, 1.1, 'T_REN'); await sleep(800); await H.idle(); await H.idle();
+    } else {
     await H.walkTo(9.0, 10.4); await H.door(9, 9, 9.0, 7.5); await H.walkTo(10.0, 7.5); await H.door(10, 6, 10.4, 4.0);   // 1.8.1: the office door shuts after T_THINK (E2 walked into it)
     await H.walkTo(12.6, 3.0); await use(13.9, 3.0, 1.1, 'T_END'); await sleep(800); await H.idle(3000); await H.idle();
+    }
   }
   await sleep(1500); await shot('ending');
   // 1.8.0 (#2): every kamishibai card, each with its own picture (check-playtest P68)

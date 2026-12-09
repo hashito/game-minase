@@ -56,6 +56,7 @@
     "room-marks",
     "test-scenes",
     "ui-warm",
+    "room-cull",
     "boot",
     "look-input",
     "pad-input",
@@ -160,7 +161,8 @@
     "mark-sight.mjs",
     "pick-overlap.mjs",
     "rest-check.mjs",
-    "check-start.mjs"
+    "check-start.mjs",
+    "check-room-cull.mjs"
   ],
   "hashes": {
     "js\\kit\\game-core.js": "a37efc23d4c6",
@@ -338,7 +340,9 @@
     "tools/ladder-aim.mjs": "c4fe1a7efb60",
     "tools/text-fit.mjs": "daa937fcaa78",
     "tools/check-start.mjs": "591a13b2afa1",
-    "tools/fleet-links.cjs": "fde3658fbbc3"
+    "tools/fleet-links.cjs": "fde3658fbbc3",
+    "js\\kit\\room-cull.js": "c98ef98d4ebd",
+    "tools/check-room-cull.mjs": "bc01eca6e03d"
   },
   "textures": [
     "tile_hospital_large",

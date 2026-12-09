@@ -4,6 +4,8 @@
 // endings. Shares G with water.js (the valves), chimera.js (あれ) and hospital.js (the things).
 import * as THREE from 'three';
 import { W } from './words.js';
+import { installRoomCull } from '../kit/room-cull.js';
+import { warmStyles } from '../kit/ui-warm.js';
 
 // 1.6.0 (4th play test #5 「水の中を歩いているのに水の音がしません」): the step is the water under it (G.waterYAt): to the shin or deeper 'wade'
 // (kit 1.38.0: the leg pushed through, the splash of the foot), ankle water 'water', else the floor of the room
@@ -119,6 +121,8 @@ export function installStory(ext, G) {
     if (!ctx) return;
     apply(true);
     if (!G.lightOut) G.light0(true);   // the flashlight is on from the start (F turns it off)
+    // 1.9.0: rooms behind walls are not drawn (the two watertight doors have a window: counted as open)
+    if (!ctx.roomCull) installRoomCull(ctx, { depth: 3, clear: ['D_P1', 'D_GATE']  });
     if (resume && !scene) resumeChase();
     if (resume || scene || ctx.testScene) return;
     talk('opening', 'はじまり').then(() => { say('start', 6); if (ctx.mapTip) ctx.mapTip(); });
@@ -127,6 +131,10 @@ export function installStory(ext, G) {
   ext.on('game:ready', (c) => {
     ctx = c;
     RUN0 = ctx.fp.o.run;
+    // 1.9.0: every look of the windows painted once behind the title, and the red of the fear overlay with it (its first full-screen paint stalled the first approach)
+    if (ctx.warmSteps) ctx.warmSteps.push(async () => { ctx.styleWarm = await warmStyles({ images: ['assets/photos/face-hinata.webp'] }); }, async ({ frames }) => {
+      const e = document.getElementById('gf-fear'); if (!e) return; const st0 = e.getAttribute('style'); e.style.opacity = '0.02'; await frames(3); if (st0 == null) e.removeAttribute('style'); else e.setAttribute('style', st0);
+    });
     // the flashlight: it dies when the jar is taken; [F] knocks it back on
     const l0 = ctx.setLight; G.light0 = (on) => { l0(on); if (on && ctx.flashlight) LIT = ctx.flashlight.intensity || LIT; };
     ctx.setLight = (on) => {
@@ -286,6 +294,7 @@ export function installStory(ext, G) {
     if (done('T_JAR') && !done('T_ESCAPE')) { takeSnap(); chaseFrom(cpKey() ? behindYou() : 0, 4.0); }
     else if (done('T_ESCAPE') && !done('T_SEAL')) chaseFrom(G.mouthS - 14, 1.5);
   }
+  ext.on('stage:up', ({ level }) => { if (level === 'L3') later(() => ctx.controlHintClose && ctx.controlHintClose(), 60); });
   ext.on('player:respawn', () => {
     if (done('T_JAR') && !done('T_ESCAPE') && snap) {
       if (ctx.fp && ctx.state.room !== 'P2') ctx.fp.crouching = false;   // back on your feet to run
@@ -401,7 +410,7 @@ export function installStory(ext, G) {
       ctx.sound('noise', 'splash'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.6); say('qt_wash', 4); return;
     }
     if (G.gh.mode === 'chase' && G.qtRise) {
-      const y = (G.waterYAt(4.6, -63) ?? 0) - ctx.world.floorY(0), n = y > 0.655 ? 2 : y > 0.585 ? 1 : 0;
+      const y = (G.waterYAt(4.6, -63) ?? 0) - ctx.world.floorY(0), n = y > 0.635 ? 2 : y > 0.585 ? 1 : 0;
       if (n > (G.qtWarn || 0)) { G.qtWarn = n; say(n === 2 ? 'qt_over' : 'qt_rise', n === 2 ? 3 : 5); ctx.sound(n === 2 ? 'stinger' : 'glitch'); }
       return;
     }
@@ -459,6 +468,19 @@ export function installStory(ext, G) {
     if (Math.hypot(c.x - at.x, c.z - at.z) < 6 && ctx.fx && ctx.fx.spook) ctx.fx.spook(0.15);
     if (HOLD.line <= 0) { const L = ctx.data.talk.hold_urge || []; const l = L[(HOLD.n >> 1) % Math.max(1, L.length)]; if (l) { if (l.voice && ctx.voiceLine) ctx.voiceLine(l.voice, null, { prio: 'hint' }); ctx.ui.say(`<span class="who">ひなた</span>${l.text}`, 3.5); } HOLD.line = 11; }
   }
+  let torch = 1, crouchCard = false; const look = new THREE.Vector3(), inv = new THREE.Vector3();
+  /** how far the middle of the view is from the first solid (the walls' boxes; up to 2.6 m) */
+  function nearAhead(c) {
+    ctx.camera.getWorldDirection(look); inv.set(1 / (look.x || 1e-6), 1 / (look.y || 1e-6), 1 / (look.z || 1e-6)); let best = 2.6;
+    for (const k of ctx.world.colliders) {
+      if (k.off) continue; const a = k.box.min, b = k.box.max;
+      if (a.x > c.x + 2.6 || b.x < c.x - 2.6 || a.z > c.z + 2.6 || b.z < c.z - 2.6) continue;
+      const x1 = (a.x - c.x) * inv.x, x2 = (b.x - c.x) * inv.x, y1 = (a.y - c.y) * inv.y, y2 = (b.y - c.y) * inv.y, z1 = (a.z - c.z) * inv.z, z2 = (b.z - c.z) * inv.z;
+      const t0 = Math.max(Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2)), t1 = Math.min(Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2));
+      if (t1 >= Math.max(0, t0) && t0 > 0 && t0 < best) best = t0;
+    }
+    return best;
+  }
   function update(dt, active) {
     if (!active || !ctx) return;
     const c = cam(), room = ctx.state.room;
@@ -466,10 +488,14 @@ export function installStory(ext, G) {
     ctx.fp.o.run = PASSAGE.has(room) && !done('T_JAR') ? ctx.fp.o.speed : RUN0;
     ctx.fp.slow = room === 'P3' ? 0.7 : room === 'PUMP' && done('T_SEAL') && !done('T_RESCUE') ? 0.75 : 1;
     if (room === 'P2' && !ctx.fp.crouching) { hintT -= dt; if (hintT <= 0) { say('crouch_hint', 3); hintT = 8; } } else hintT = Math.min(hintT, 1);
+    // 1.9.0: the crouch card comes where the low passage does, not at the foot of the ladder (it stood on the screen for all of the way there)
+    if (room === 'P1' && c.z < -30 && !crouchCard && !done('T_JAR')) { crouchCard = true; if (ctx.controlHint) ctx.controlHint('crouch', { why: 'この先は天井が低い。', once: false }); }
+    // 1.9.0: near a wall or a switch the torch dims, or what you are to read is a white disc (the key box, the lamp switches): full from 2.4 m on
+    { const d = nearAhead(c), k = Math.max(0.22, Math.min(1, 0.1 + (d / 2.4) * 0.9)); torch += (k - torch) * Math.min(1, dt * 7); ctx.flashScale = room === 'HYOHON' ? Math.min(ctx.flashScale ?? 1, torch) : torch; }
     // the flashlight: a flicker, a blackout
     if (ctx.flashlight && ctx.lightOn && LIT) {
-      if (black > 0) { black -= dt; ctx.flashlight.intensity = black > 0 ? 0.05 : LIT; }
-      else if (flick > 0) { flick -= dt; ctx.flashlight.intensity = flick > 0 ? LIT * (0.2 + Math.random() * 0.5) : LIT; }
+      if (black > 0) { black -= dt; ctx.flashlight.intensity = black > 0 ? 0.05 : LIT * torch; }
+      else if (flick > 0) { flick -= dt; ctx.flashlight.intensity = LIT * torch * (flick > 0 ? 0.2 + Math.random() * 0.5 : 1); }
     }
     holdBeat(dt, c);
     if (peek > 0) { peek -= dt; if (peek <= 0 && G.gh.mode === 'peek') G.ghostFade(); }
