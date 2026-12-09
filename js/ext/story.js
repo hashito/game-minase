@@ -242,16 +242,21 @@ export function installStory(ext, G) {
   });
 
   // the window of the second watertight door: the first sight of her (the pump draws the water down and she sinks with it)
+  /** a closer look for a moment (fov eases to `fov` after `delay` ms; the prompt and the cross hide); returns the function that eases back */
+  function closeup(fov, delay = 0) {
+    const cam = ctx.camera, fov0 = G.fov0 || (G.fov0 = cam.fov); let t = 0, dir = 1, run = false; document.body.classList.add('mn-closeup');
+    const step = () => { t = Math.max(0, Math.min(1, t + dir * 0.035)); const e = t * t * (3 - 2 * t); cam.fov = fov0 + (fov - fov0) * e; cam.updateProjectionMatrix(); if ((dir > 0 && t < 1) || (dir < 0 && t > 0)) requestAnimationFrame(step); else run = false; };
+    const go = () => { if (!run) { run = true; requestAnimationFrame(step); } };
+    later(go, delay);
+    return () => { dir = -1; document.body.classList.remove('mn-closeup'); go(); };
+  }
   function gateScene() {
     setFlag('gate_seen'); quiet(5);
     // 1.9.0: seen from 2 m off: the window, a palm on it, a second, a third; then the words; the palms slide off the glass as she goes under
     const at = { x: -4, y: ctx.world.floorY(0) + 1.55, z: -81.8 };
     if (ctx.lookTo) ctx.lookTo(at, { sec: 1.2 });
     // a closer look: the camera narrows on the round window while the palms come, the prompt and the cross hide; back after the words
-    const cam = ctx.camera, fov0 = cam.fov; let zt = 0, zoomOn = true; document.body.classList.add('mn-closeup');
-    const zoom = () => { zt = Math.min(1, zt + 0.03); cam.fov = fov0 + (38 - fov0) * (zoomOn ? zt : 1 - zt); cam.updateProjectionMatrix(); if (zoomOn || zt < 1) requestAnimationFrame(zoom); };
-    later(() => requestAnimationFrame(zoom), 900);
-    const unzoom = () => { zoomOn = false; zt = 0; document.body.classList.remove('mn-closeup'); requestAnimationFrame(() => { cam.fov = fov0; cam.updateProjectionMatrix(); }); };
+    const unzoom = closeup(38, 900);
     G.ghostStart('gate', G.gateS - 4, { speed: 1.6, onStop: () => {
       G.palms.forEach((p, i) => later(() => { p.on = 1; p.t = 0; noise('thud', at); if (i === 0) { ctx.sound('stinger'); ctx.fx && ctx.fx.spook && ctx.fx.spook(0.9); } if (ctx.fx && ctx.fx.shake) ctx.fx.shake(0.12); }, [0, 700, 1200][i]));
       later(() => { for (const p of G.palms) { p.on = 2; p.t = 0; } }, 3000);
@@ -310,6 +315,7 @@ export function installStory(ext, G) {
     takeSnap(); chaseFrom(0, 5.0);   // 5 s: time to turn, see what rises out of the tank, and still run
     G.cp = null; ctx.checkpoint = CP_START;
     if (ctx.lookTo) ctx.lookTo({ x: 6.9, y: ctx.world.floorY(0) + 1.3, z: -104 }, { sec: 1.6 });   // #20: you see her rise, every time
+    { const back = closeup(44, 1800); later(back, 4800); }   // 1.9.1: closer while she comes up out of the tank, wide again before you have to run
     say('chase_go', 7);
     later(() => { if (ctx.controlHint) ctx.controlHint('run', { why: 'ここからは走れる。', once: false }); }, 1800);
     later(() => { if (G.lightOut) { say('chase_dark', 5); if (ctx.controlHint) ctx.controlHint('light', { why: '懐中電灯が消えた。', text: '叩いてつけ直す', once: false }); } }, 3400);
@@ -567,7 +573,7 @@ export function installStory(ext, G) {
     // 1.9.0: the crouch card comes where the low passage does, not at the foot of the ladder (it stood on the screen for all of the way there)
     if (room === 'P1' && c.z < -30 && !crouchCard && !done('T_JAR')) { crouchCard = true; if (ctx.controlHint) ctx.controlHint('crouch', { why: 'この先は天井が低い。', once: false }); }
     // 1.9.0: near a wall or a switch the torch dims, or what you are to read is a white disc (the key box, the lamp switches): full from 2.4 m on
-    { const d = nearAhead(c), k = Math.min(faceCap(c), Math.max(0.14, Math.min(1, 0.05 + (d / 2.4) ** 1.5 * 0.95))); /* a cap: Math.max with it kept the torch at full everywhere */ torch += (k - torch) * Math.min(1, dt * 7); ctx.flashScale = room === 'HYOHON' ? Math.min(ctx.flashScale ?? 1, torch) : torch; }
+    { const d = nearAhead(c), k = Math.min(faceCap(c), Math.max(0.14, Math.min(1, 0.05 + (d / 2.4) ** 1.5 * 0.95))); /* a cap: Math.max with it kept the torch at full everywhere */ torch += (k - torch) * Math.min(1, dt * 7); ctx.flashScale = room === 'HYOHON' ? Math.min(ctx.flashScale ?? 1, torch) : room === 'QT' ? Math.min(torch, 0.35) : torch; }
     // the flashlight: a flicker, a blackout
     if (ctx.flashlight && ctx.lightOn && LIT) {
       if (black > 0) { black -= dt; ctx.flashlight.intensity = black > 0 ? 0.05 : LIT * torch; }

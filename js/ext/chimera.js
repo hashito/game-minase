@@ -84,7 +84,7 @@ export function installChimera(ext, G) {
     const ripple = 0.75 + 0.25 * Math.sin(T * 3.1) * Math.sin(T * 1.7 + 1);
     // just above the water (P3's surface is 0.42 m); the dot version's darker figure takes twice the light
     // 1.9.0: low and soft (she rose out of the tank as a white stick); over her back while she swims (the back is what you see)
-    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 0.9); }
+    if (low) { key.position.set(x, ((G.waterYAt && G.waterYAt(x, z)) ?? y0 + 0.45) + 0.4, z); key.intensity = k * (ctx.pixelStyle ? 4 : 1.3); }
     else { key.position.set(x - dx * 0.8, y0 + 0.3, z - dz * 0.8); key.intensity = k * (ctx.pixelStyle ? 7 : 1.2) * ripple; }
     if (H.rise > 0) glow.intensity *= 0.6;
   }
@@ -346,7 +346,7 @@ export function installChimera(ext, G) {
   // there. A drained chamber she cannot cross: she stands up at its weir and presses (the water seeps back faster). What ends it is the water:
   // it rises from the moment you are on the walkway (story.js), and once it stands over the grating she comes up onto it.
   // she keeps 3.2 m ahead of the way you look (beside you she was out of the picture), and closes to 1.5 m when you stand still
-  const SWIM = { x: 6.2, speed: 4.0, held: 2.8, first: 1.6, ahead: 4.5, close: 1.5 };
+  const SWIM = { x: 6.2, speed: 4.0, held: 2.8, first: 0.8, ahead: 4.5, close: 1.5 };
   const view = new THREE.Vector3();
   function swimIn(cam) {
     H.swim = { x: SWIM.x, z: cam.z < -63 ? TANK.z0 + 0.9 : TANK.z1 - 0.9, yaw: 0, up: 0, t: -SWIM.first, still: 0, last: [cam.x, cam.z], slap: 0 };
@@ -360,7 +360,7 @@ export function installChimera(ext, G) {
     const bob = Math.sin(T * 2.1) * 0.05;
     fig.root.visible = true;
     fig.root.rotation.set((1 - k) * 1.32, S.yaw, 0, 'YXZ');
-    fig.root.position.set(S.x - Math.sin(S.yaw) * (1 - k) * 0.9, (1 - k) * (wy - 0.34 + bob) + k * (y0 + 0.15), S.z - Math.cos(S.yaw) * (1 - k) * 0.9);
+    fig.root.position.set(S.x - Math.sin(S.yaw) * (1 - k) * 0.9, (1 - k) * (wy - 0.24 + bob) + k * (y0 + 0.15), S.z - Math.cos(S.yaw) * (1 - k) * 0.9);
     fig.body.rotation.z = Math.sin(T * 2.6) * 0.12 * (1 - k) + Math.sin(T * 2.4) * 0.06 * k;
     for (const [i, a] of fig.arms.entries()) { const want = k > 0.5 ? -1.5 + Math.sin(T * 5 + i * 1.7) * 0.35 : -2.4 + Math.sin(T * 3.2 + i * Math.PI) * 0.7; a.rotation.x += (want - a.rotation.x) * Math.min(1, dt * 5); }
     for (const m of fig.mist) m.material.opacity = 0.25 * k;
@@ -371,7 +371,9 @@ export function installChimera(ext, G) {
   function swimStep(dt, cam, ps) {
     if (!H.swim) swimIn(cam);
     const S = H.swim, wy = (G.waterYAt && G.waterYAt(4.6, cam.z)) ?? ctx.world.floorY(0) + 0.46;
-    S.t += dt; if (S.t < 0) { fig.root.visible = false; lit(0); return; }
+    const was = S.t; S.t += dt; if (S.t < 0) { fig.root.visible = false; lit(0); return; }
+    // 1.9.1: the walkway is 2 m above the water, she swims at the foot of the view: the first time she breaks the surface you are turned to look at her
+    if (was < 0.4 && S.t >= 0.4 && !H.swimSeen && ctx.lookTo) { H.swimSeen = true; ctx.lookTo({ x: S.x, y: wy - 0.1, z: S.z }, { sec: 0.9 }); }
     const A = G.posts.get('K_QA'), B = G.posts.get('K_QB'), C = G.posts.get('K_QC');
     const over = wy - ctx.world.floorY(0) >= TANK.over;
     const branch = cam.x < TANK.x - TANK.half - 0.1;
